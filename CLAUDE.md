@@ -39,6 +39,8 @@ Projet de quelques jours, usage personnel pour l'instant.
   (5 min entre 1 h et 4 h 30), ne garde que les bus qui ont bougé, 180 jours. État public :
   https://pile-poil-collecteur.pile-poil-collecteur.workers.dev/status ; /export protégé par le secret EXPORT_TOKEN
   (pas encore créé). Analyse des retards habituels (ligne × tranche horaire × type de jour) prévue après 3-4 semaines.
+  Surveillance : .github/workflows/check-collector.yml (chaque jour, scripts/check_collector.py) ouvre un ticket
+  « Collecteur en panne » (fermé tout seul quand ça remarche) et, après 28 jours, « Assez de mesures pour l'analyse… ».
 - Service worker : précharge aussi les fichiers `?v=N` cités dans index.html et supprime leurs anciennes versions.
 - Écran trajet : sens choisi selon la position (arrêt le plus proche entre arrêt de la maison et travail), sinon selon
   l'heure ; le bouton ⇄ a le dernier mot. Raccourci d'icône « Mon trajet » = `./?view=trip` (manifeste).
