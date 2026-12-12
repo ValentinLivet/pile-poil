@@ -3,7 +3,9 @@
 //
 // Tout est calculé dans le téléphone, à partir des horaires théoriques (data/trips) corrigés par le temps
 // réel quand le bus est suivi. Les adresses sont trouvées par la Base Adresse Nationale (api-adresse.data.gouv.fr,
-// service public gratuit, sans clé) ; seul le texte tapé lui est envoyé.
+// service public gratuit, sans clé) et les lieux (magasins, écoles, parcs…) par Photon (photon.komoot.io, données
+// OpenStreetMap, gratuit, sans clé) ; seul le texte tapé leur est envoyé.
+// Endroits enregistrés (Maison, Travail…) : localStorage "places" = [{ id, kind, label, name, lat, lon }].
 // Chemins à pied / à vélo / en voiture par les rues : serveurs OSRM gratuits de FOSSGIS (données OpenStreetMap,
 // routing.openstreetmap.de) ; sans réponse, on garde une estimation à vol d'oiseau. Bus : tracé de la ligne.
 
@@ -26,14 +28,19 @@ const PLAN = {
 const ADDRESS_API = "https://api-adresse.data.gouv.fr/search/";
 const STREET_API = "https://routing.openstreetmap.de"; // + /routed-foot | routed-bike | routed-car
 const STREET_PROFILES = { walk: "routed-foot", bike: "routed-bike", car: "routed-car" };
+const PHOTON_API = "https://photon.komoot.io/api/";
 const BELFORT_CENTER = { lat: 47.6387, lon: 6.8629 };
+const ROUTE_BLUE = "#1A6FE0"; // couleur du tracé de l'itinéraire
+const PLAN_MODES = ["all", "bus", "bike", "car", "walk"];
 
 const planner = {
-  from: null, // { name, lat, lon }
+  from: null, // { name, lat, lon, current?: true (= ma position, relue à chaque recherche) }
   to: null,
   results: [],
+  mode: PLAN_MODES.includes(localStorage.getItem("planMode")) ? localStorage.getItem("planMode") : "all",
   layer: L.layerGroup(),
 };
+const MY_POSITION = () => ({ name: "Ma position", current: true, lat: NaN, lon: NaN });
 
 function metersBetween(a, b) {
   return Math.hypot((a.lat - b.lat) * LAT_M, (a.lon - b.lon) * LON_M);
@@ -43,7 +50,135 @@ function walkMinutes(meters) {
   return Math.max(1, Math.round((meters * PLAN.detour) / PLAN.walkSpeed));
 }
 
-// ---------- Champs Départ / Arrivée (arrêts, adresses, ma position) ----------
+// ---------- Endroits enregistrés (Maison, Travail, …) ----------
+
+const PLACE_KINDS = { home: "Maison", work: "Travail", other: "Autre" };
+const PLACE_ICONS = {
+  home: `<svg class="ico"><use href="#i-home"/></svg>`,
+  work: `<svg class="ico"><use href="#i-work"/></svg>`,
+  other: `<svg class="ico"><use href="#i-star"/></svg>`,
+};
+
+function loadPlaces() {
+  let list;
+  try { list = JSON.parse(localStorage.getItem("places") || "[]"); } catch { list = []; }
+  if (!Array.isArray(list)) return [];
+  // On vérifie chaque entrée (le stockage peut être abîmé ou modifié à la main)
+  return list.filter((p) => p && typeof p === "object" && Number.isFinite(p.lat) && Number.isFinite(p.lon)
+    && typeof p.name === "string" && p.kind in PLACE_KINDS)
+    .map((p) => ({ id: String(p.id || Math.random().toString(36).slice(2)), kind: p.kind,
+      label: String(p.label || PLACE_KINDS[p.kind]).slice(0, 30), name: p.name.slice(0, 120), lat: p.lat, lon: p.lon }))
+    .slice(0, 40);
+}
+let places = loadPlaces();
+
+function savePlaces() {
+  localStorage.setItem("places", JSON.stringify(places));
+  renderPlaceChips();
+  renderPlaceSettings();
+}
+
+function placeAt(point) {
+  return point && !point.current && places.find((p) => metersBetween(p, point) < 30);
+}
+
+function placeTitle(place) {
+  return place.kind === "other" ? place.label : PLACE_KINDS[place.kind];
+}
+
+// Pastilles sous les champs : Maison, Travail, puis les autres ; un appui = destination
+function renderPlaceChips() {
+  const box = $("plan-places");
+  if (!box) return;
+  box.innerHTML = "";
+  const chip = (html, onClick, cls = "") => {
+    const b = document.createElement("button");
+    b.className = `plan-place ${cls}`;
+    b.innerHTML = html;
+    b.addEventListener("click", onClick);
+    box.appendChild(b);
+  };
+  for (const kind of ["home", "work"]) {
+    const place = places.find((p) => p.kind === kind);
+    if (place) chip(`${PLACE_ICONS[kind]}${PLACE_KINDS[kind]}`, () => setPlannerPlace("to", place));
+    else chip(`${PLACE_ICONS[kind]}${PLACE_KINDS[kind]} <small>· définir</small>`, () => openPlaceEditor(null, { kind }), "unset");
+  }
+  for (const place of places.filter((p) => p.kind === "other")) {
+    chip(`${PLACE_ICONS.other}${escapeHtml(place.label)}`, () => setPlannerPlace("to", place));
+  }
+  chip(`+ Ajouter`, () => openPlaceEditor(null, {}), "add");
+}
+
+function renderPlaceSettings() {
+  const list = $("place-settings-list");
+  if (!list) return;
+  list.innerHTML = places.length ? "" : `<p class="empty settings-about">Aucun lieu enregistré.</p>`;
+  const order = { home: 0, work: 1, other: 2 };
+  for (const place of [...places].sort((a, b) => order[a.kind] - order[b.kind])) {
+    const row = document.createElement("button");
+    row.className = "settings-row trip-row";
+    row.innerHTML = `<span class="place-row">${PLACE_ICONS[place.kind]}<span>${escapeHtml(placeTitle(place))}
+      <small>${escapeHtml(place.name)}</small></span></span><span class="trip-row-edit">Modifier</span>`;
+    row.addEventListener("click", () => openPlaceEditor(place));
+    list.appendChild(row);
+  }
+}
+
+// Éditeur d'un lieu : type (Maison / Travail / Autre), nom, emplacement
+const placeEditor = { place: null, point: null, kind: "other" };
+
+function setPlaceKind(kind) {
+  placeEditor.kind = kind;
+  for (const b of document.querySelectorAll("#place-kinds button")) b.classList.toggle("on", b.dataset.kind === kind);
+  $("place-label").hidden = kind !== "other";
+}
+
+function openPlaceEditor(existing, preset = {}) {
+  placeEditor.place = existing;
+  const p = existing || { kind: preset.kind || "other", label: preset.label || "", ...(preset.point || {}) };
+  placeEditor.point = existing || preset.point ? { name: p.name, lat: p.lat, lon: p.lon } : null;
+  setPlaceKind(p.kind);
+  $("place-label").value = p.kind === "other" ? (p.label || "") : "";
+  $("place-search").value = placeEditor.point ? placeEditor.point.name : "";
+  $("place-search-results").innerHTML = "";
+  $("place-editor-title").textContent = existing ? "Modifier le lieu" : "Enregistrer un lieu";
+  $("btn-delete-place").hidden = !existing;
+  $("place-editor-error").textContent = "";
+  $("place-editor").showModal();
+}
+
+function savePlaceEditor() {
+  const point = placeEditor.point;
+  const kind = placeEditor.kind;
+  const label = $("place-label").value.trim();
+  if (!point) { $("place-editor-error").textContent = "Choisis l'emplacement dans la liste des suggestions."; return; }
+  if (kind === "other" && !label) { $("place-editor-error").textContent = "Donne un nom à ce lieu."; return; }
+  const id = placeEditor.place ? placeEditor.place.id : Math.random().toString(36).slice(2, 10);
+  const entry = { id, kind, label: kind === "other" ? label.slice(0, 30) : PLACE_KINDS[kind],
+    name: point.name.slice(0, 120), lat: point.lat, lon: point.lon };
+  // Une seule Maison et un seul Travail : le nouveau remplace l'ancien
+  places = places.filter((x) => x.id !== id && !(kind !== "other" && x.kind === kind));
+  places.push(entry);
+  savePlaces();
+  $("place-editor").close();
+  // Les champs qui pointent sur ce lieu prennent son nom (« Travail » plutôt que l'adresse)
+  for (const side of ["from", "to"]) {
+    if (planner[side] && !planner[side].current && placeAt(planner[side]) === entry) $(`plan-${side}`).value = placeTitle(entry);
+  }
+  updateSaveButton();
+}
+
+function deletePlace() {
+  if (!placeEditor.place || !confirm(`Supprimer « ${placeTitle(placeEditor.place)} » ?`)) return;
+  places = places.filter((x) => x.id !== placeEditor.place.id);
+  savePlaces();
+  $("place-editor").close();
+  updateSaveButton();
+}
+
+// ---------- Recherche d'un lieu : ma position, lieux enregistrés, arrêts, lieux, adresses ----------
+
+const SEARCH_BOX = "6.55,47.40,7.15,47.85"; // secteur de Belfort (lon/lat min, lon/lat max)
 
 async function searchAddresses(query) {
   const url = `${ADDRESS_API}?q=${encodeURIComponent(query)}&lat=${BELFORT_CENTER.lat}&lon=${BELFORT_CENTER.lon}&limit=5&autocomplete=1`;
@@ -56,65 +191,114 @@ async function searchAddresses(query) {
     .filter((p) => metersBetween(p, BELFORT_CENTER) < 30000);
 }
 
+// Lieux nommés (magasins, écoles, parcs, salles…) d'OpenStreetMap
+async function searchPois(query) {
+  const url = `${PHOTON_API}?q=${encodeURIComponent(query)}&lat=${BELFORT_CENTER.lat}&lon=${BELFORT_CENTER.lon}`
+    + `&bbox=${SEARCH_BOX}&limit=8&lang=fr`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  if (!response.ok) return [];
+  const data = await response.json();
+  const skip = new Set(["highway", "place", "boundary", "railway", "landuse"]); // rues et villes : déjà dans les adresses
+  return (data.features || [])
+    .filter((f) => f.properties && f.properties.name && !skip.has(f.properties.osm_key))
+    .map((f) => {
+      const pr = f.properties;
+      const where = [pr.street && `${pr.housenumber ? pr.housenumber + " " : ""}${pr.street}`, pr.city].filter(Boolean).join(", ");
+      return { name: String(pr.name), detail: where, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+    })
+    .filter((p) => metersBetween(p, BELFORT_CENTER) < 30000)
+    .slice(0, 5);
+}
+
 function currentPosition() {
   if (userMarker) {
     const ll = userMarker.getLatLng();
-    return Promise.resolve({ name: "Ma position", lat: ll.lat, lon: ll.lng });
+    return Promise.resolve({ name: "Ma position", current: true, lat: ll.lat, lon: ll.lng });
   }
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) { reject(new Error("Géolocalisation indisponible")); return; }
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ name: "Ma position", lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      (pos) => resolve({ name: "Ma position", current: true, lat: pos.coords.latitude, lon: pos.coords.longitude }),
       (err) => reject(err), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   });
 }
 
-function setupPlaceField(side) {
-  const input = $(`plan-${side}`);
-  const list = $(`plan-${side}-results`);
+// Champ de recherche de lieu avec suggestions (itinéraire et éditeur de lieu)
+function attachPlaceSearch(input, list, onChoose, { position = true, saved = true } = {}) {
   let timer = null;
   let requestId = 0;
-
   const choose = (place) => {
-    planner[side] = place;
     input.value = place.name;
     list.innerHTML = "";
+    onChoose(place);
   };
-  const option = (html, onClick) => {
+  const option = (icon, html, onClick) => {
     const li = document.createElement("li");
-    li.innerHTML = html;
+    li.className = "place-option";
+    li.innerHTML = `<span class="place-ico">${icon}</span><span class="place-text">${html}</span>`;
     li.addEventListener("click", onClick);
     list.appendChild(li);
   };
   const render = async () => {
     const query = input.value.trim();
+    const q = normalize(query);
     const id = ++requestId;
     list.innerHTML = "";
-    option(`<svg class="ico"><use href="#i-locate"/></svg> Ma position`, async () => {
-      try { choose(await currentPosition()); } catch { alert("Position indisponible."); }
-    });
+    if (position && "Ma position".toLowerCase().includes(q.toLowerCase())) {
+      option(`<svg class="ico"><use href="#i-locate"/></svg>`, "Ma position", () => choose(MY_POSITION()));
+    }
+    if (saved) {
+      for (const place of places.filter((p) => !q || normalize(`${placeTitle(p)} ${p.name}`).includes(q))) {
+        option(PLACE_ICONS[place.kind], `${escapeHtml(placeTitle(place))}<small>${escapeHtml(place.name)}</small>`,
+          () => choose({ name: placeTitle(place), lat: place.lat, lon: place.lon }));
+      }
+    }
     if (query.length < 2) return;
-    const q = normalize(query);
     const stops = state.stops.filter((s) => normalize(s.name).includes(q))
-      .sort((a, b) => b.departures - a.departures).slice(0, 4);
+      .sort((a, b) => b.departures - a.departures).slice(0, 3);
     for (const stop of stops) {
-      option(`<span class="plan-kind">Arrêt</span> ${escapeHtml(stop.name)} <span class="city">· ${escapeHtml(stop.city)}</span>`,
+      option(`<span class="plan-kind">Arrêt</span>`, `${escapeHtml(stop.name)}<small>${escapeHtml(stop.city)}</small>`,
         () => choose({ name: stop.name, lat: stop.lat, lon: stop.lon }));
     }
     if (query.length < 3) return;
-    let addresses = [];
-    try { addresses = await searchAddresses(query); } catch { /* hors ligne : arrêts seulement */ }
+    // Lieux et adresses en parallèle ; si l'un ne répond pas, on affiche l'autre
+    const [pois, addresses] = await Promise.all([
+      searchPois(query).catch(() => []), searchAddresses(query).catch(() => [])]);
     if (id !== requestId) return; // l'utilisateur a continué à taper
-    for (const address of addresses) {
-      option(`<span class="plan-kind">Adresse</span> ${escapeHtml(address.name)}`, () => choose(address));
+    for (const poi of pois) {
+      option(`<svg class="ico"><use href="#i-pin"/></svg>`, `${escapeHtml(poi.name)}<small>${escapeHtml(poi.detail)}</small>`,
+        () => choose({ name: poi.name, lat: poi.lat, lon: poi.lon }));
     }
+    for (const address of addresses) {
+      option(`<svg class="ico"><use href="#i-home-outline"/></svg>`, escapeHtml(address.name), () => choose(address));
+    }
+    if (!list.children.length) list.innerHTML = `<li class="place-none">Aucun résultat</li>`;
   };
   input.addEventListener("input", () => {
-    planner[side] = null;
     clearTimeout(timer);
-    timer = setTimeout(render, 250); // on attend la fin de la frappe avant d'interroger les adresses
+    timer = setTimeout(render, 250); // on attend la fin de la frappe avant d'interroger les services
   });
-  input.addEventListener("focus", render);
+  input.addEventListener("focus", () => { input.select(); render(); });
+  // On ferme les suggestions quand on touche ailleurs (petit délai : laisser passer le clic sur une suggestion)
+  input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) list.innerHTML = ""; }, 200));
+}
+
+function setPlannerPlace(side, place) {
+  planner[side] = place;
+  $(`plan-${side}`).value = place.current ? "Ma position" : (placeAt(place) ? placeTitle(placeAt(place)) : place.name);
+  $(`plan-${side}-results`).innerHTML = "";
+  updateSaveButton();
+  runPlanner();
+}
+
+// Bouton « Enregistrer » : propose d'enregistrer l'arrivée si ce n'est pas déjà un lieu enregistré
+function updateSaveButton() {
+  const to = planner.to;
+  $("plan-save-to").hidden = !to || to.current || !!placeAt(to);
+}
+
+function setupPlaceField(side) {
+  attachPlaceSearch($(`plan-${side}`), $(`plan-${side}-results`), (place) => setPlannerPlace(side, place));
 }
 
 // ---------- Calcul : bus ----------
@@ -365,6 +549,32 @@ function streetRoute(kind, a, b) {
   return streetCache.get(key);
 }
 
+// Longueur d'un tracé [[lat, lon], …] en mètres
+function pathMeters(path) {
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    total += metersBetween({ lat: path[i - 1][0], lon: path[i - 1][1] }, { lat: path[i][0], lon: path[i][1] });
+  }
+  return total;
+}
+
+// Distance d'un tronçon : mesurée si on a le chemin, sinon estimée (vol d'oiseau × détour)
+function legMeters(leg) {
+  if (leg.meters) return leg.meters;
+  if (leg.type === "bus") return pathMeters(leg.path || leg.stopsPath);
+  const [a, b] = legEnds(leg);
+  return a && b ? metersBetween(a, b) * (leg.type === "car" ? 1.4 : PLAN.detour) : 0;
+}
+
+function formatDistance(meters) {
+  if (meters < 950) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
+  return `${(meters / 1000).toFixed(meters < 9950 ? 1 : 0).replace(".", ",")} km`;
+}
+
+function journeyMeters(j) {
+  return j.legs.reduce((sum, leg) => sum + legMeters(leg), 0);
+}
+
 function legEnds(leg) {
   return [leg.from || leg.fromPoint, leg.to || leg.toPoint];
 }
@@ -373,12 +583,13 @@ function legEnds(leg) {
 // puis recalcule les heures. Les horaires des bus, eux, ne changent pas.
 async function refineJourneys(journeys) {
   await Promise.all(journeys.flatMap((j) => j.legs.map(async (leg) => {
-    if (leg.type === "bus") { leg.path = busShape(leg); return; }
+    if (leg.type === "bus") { leg.path = busShape(leg); leg.meters = pathMeters(leg.path); return; }
     const [a, b] = legEnds(leg);
     if (!a || !b || metersBetween(a, b) < 20) return;
     const street = await streetRoute(leg.type, a, b);
     if (!street) return;
     leg.path = street.path;
+    leg.meters = street.meters;
     if (leg.type === "walk") leg.minutes = Math.max(1, Math.round(street.meters / PLAN.walkSpeed));
     if (leg.type === "bike") leg.minutes = Math.max(2, Math.round(street.meters / PLAN.bikeSpeed));
     if (leg.type === "car") {
@@ -395,7 +606,7 @@ async function refineJourneys(journeys) {
       j.leave = new Date(buses[0].depart - (first.type === "walk" ? first.minutes : 0) * 60000);
       j.arrival = new Date(buses[buses.length - 1].arrive.getTime() + (last.type === "walk" ? last.minutes : 0) * 60000);
     } else {
-      const extra = j.mode === "bike" ? 2 : j.mode === "car" ? 3 : 0; // décrocher/raccrocher, ouvrir la voiture
+      const extra = { bike: 2, car: 3, owncar: 2 }[j.mode] || 0; // décrocher/raccrocher, ouvrir la voiture, se garer
       j.arrival = new Date(j.leave.getTime() + (minutes(["walk", "bike", "car"]) + extra) * 60000);
     }
     if (j.mode === "bike") j.cost = j.legs.find((l) => l.type === "bike").minutes * currentPrices().bikePerMin;
@@ -410,7 +621,7 @@ async function refineJourneys(journeys) {
 
 // Lien Google Maps (gratuit, sans clé) : ouvre l'appli Maps avec le même départ et la même arrivée
 function googleMapsUrl(j) {
-  const mode = { bus: "transit", bike: "bicycling", car: "driving", walk: "walking" }[j.mode];
+  const mode = { bus: "transit", bike: "bicycling", ownbike: "bicycling", car: "driving", owncar: "driving", walk: "walking" }[j.mode];
   const pt = (p) => `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
   return `https://www.google.com/maps/dir/?api=1&origin=${pt(planner.from)}&destination=${pt(planner.to)}&travelmode=${mode}`;
 }
@@ -468,9 +679,17 @@ async function carJourney(from, to, when) {
   };
 }
 
-function walkJourney(from, to, when) {
+// Mon vélo / ma voiture : de porte à porte
+function ownJourney(kind, from, to, when) {
+  const meters = metersBetween(from, to) * (kind === "car" ? 1.4 : PLAN.detour);
+  const minutes = Math.max(2, Math.round(meters / (kind === "car" ? PLAN.carSpeed : PLAN.bikeSpeed)));
+  return { mode: kind === "car" ? "owncar" : "ownbike", leave: when, arrival: new Date(when.getTime() + minutes * 60000),
+    transfers: 0, legs: [{ type: kind, own: true, minutes, km: meters / 1000, from, to }] };
+}
+
+function walkJourney(from, to, when, maxMinutes = 45) {
   const minutes = walkMinutes(metersBetween(from, to));
-  if (minutes > 45) return null;
+  if (minutes > maxMinutes) return null;
   return { mode: "walk", leave: when, arrival: new Date(when.getTime() + minutes * 60000), transfers: 0,
     legs: [{ type: "walk", minutes, from, to }] };
 }
@@ -490,40 +709,53 @@ function pickBusJourneys(list) {
 
 // ---------- Affichage ----------
 
-const MODE_LABELS = { bus: "Bus", bike: "Vélo Optymo", car: "Autopartage", walk: "À pied" };
+const MODE_LABELS = { bus: "Bus", bike: "Vélo Optymo", car: "Autopartage", walk: "À pied", ownbike: "Mon vélo", owncar: "Ma voiture" };
+
+// « 13 min · 1,0 km »
+function legSize(leg) {
+  return `${leg.minutes} min · ${formatDistance(legMeters(leg))}`;
+}
 
 function legHtml(leg) {
   if (leg.type === "walk") {
     const target = leg.toName ? ` jusqu'à ${escapeHtml(leg.toName)}` : leg.transfer ? "" : " jusqu'à l'arrivée";
-    return `<li class="leg leg-walk"><span class="leg-ico">🚶</span><span>${leg.transfer ? "Correspondance : " : ""}${leg.minutes} min à pied${target}</span></li>`;
+    return `<li class="leg leg-walk"><span class="leg-ico">🚶</span><span>${leg.transfer ? "Correspondance : " : ""}À pied${target}
+      <small>${legSize(leg)}</small></span></li>`;
   }
   if (leg.type === "bus") {
     return `<li class="leg leg-bus">${badgeHtml(state.routesById[leg.routeId])}<span>
       <b>${formatTime(leg.depart)}</b> ${escapeHtml(leg.fromName)} → <b>${formatTime(leg.arrive)}</b> ${escapeHtml(leg.toName)}
-      <small>direction ${escapeHtml(leg.headsign)} · ${leg.stopsCount} arrêt${leg.stopsCount > 1 ? "s" : ""}${leg.live ? " · temps réel" : ""}</small></span></li>`;
+      <small>direction ${escapeHtml(leg.headsign)} · ${leg.stopsCount} arrêt${leg.stopsCount > 1 ? "s" : ""}
+        · ${Math.round((leg.arrive - leg.depart) / 60000)} min · ${formatDistance(legMeters(leg))}${leg.live ? " · temps réel" : ""}</small></span></li>`;
+  }
+  if (leg.own) {
+    return `<li class="leg"><span class="leg-ico">${leg.type === "bike" ? BIKE_SVG : CAR_SVG}</span><span>
+      ${leg.type === "bike" ? "À vélo" : "En voiture"} jusqu'à l'arrivée<small>${legSize(leg)}</small></span></li>`;
   }
   if (leg.type === "bike") {
-    return `<li class="leg leg-bike"><span class="leg-ico">${BIKE_SVG}</span><span>${leg.minutes} min à vélo :
+    return `<li class="leg leg-bike"><span class="leg-ico">${BIKE_SVG}</span><span>Vélo Optymo :
       ${escapeHtml(leg.fromName)} → ${escapeHtml(leg.toName)}
-      <small>en ce moment : ${leg.bikes} vélo${leg.bikes > 1 ? "s" : ""} au départ · ${leg.docks} place${leg.docks > 1 ? "s" : ""} libre${leg.docks > 1 ? "s" : ""} à l'arrivée</small></span></li>`;
+      <small>${legSize(leg)} · en ce moment : ${leg.bikes} vélo${leg.bikes > 1 ? "s" : ""} au départ · ${leg.docks} place${leg.docks > 1 ? "s" : ""} libre${leg.docks > 1 ? "s" : ""} à l'arrivée</small></span></li>`;
   }
-  return `<li class="leg leg-car"><span class="leg-ico">${CAR_SVG}</span><span>${leg.minutes} min en voiture (${leg.km.toFixed(1)} km)
-    <small>${escapeHtml(leg.model)} · station près de ${escapeHtml(leg.near)} · réservation obligatoire, à rendre à sa station</small></span></li>`;
+  return `<li class="leg leg-car"><span class="leg-ico">${CAR_SVG}</span><span>Autopartage : ${escapeHtml(leg.model)}
+    <small>${legSize(leg)} · station près de ${escapeHtml(leg.near)} · réservation obligatoire, à rendre à sa station</small></span></li>`;
 }
 
 function journeyHtml(j, index, now) {
   const duration = Math.round((j.arrival - j.leave) / 60000);
   const leaveIn = Math.round((j.leave - now) / 60000);
+  const distance = formatDistance(journeyMeters(j));
   const modes = j.legs.filter((l) => l.type !== "walk").map((l) =>
     l.type === "bus" ? badgeHtml(state.routesById[l.routeId]) : `<span class="mode-pill">${l.type === "bike" ? BIKE_SVG : CAR_SVG}</span>`).join("›");
   const title = j.mode === "bus" ? (j.transfers ? "1 correspondance" : "Direct") : MODE_LABELS[j.mode];
+  const showLeave = j.mode === "bus" && leaveIn >= 0;
   return `<li class="journey" data-index="${index}">
     <div class="journey-head">
       <span class="journey-modes">${modes || "🚶"}</span>
-      <span class="journey-duration">${duration} min</span>
+      <span class="journey-duration">${duration} min <small>${distance}</small></span>
     </div>
     <div class="journey-times"><b>${formatTime(j.leave)} → ${formatTime(j.arrival)}</b> · ${title}
-      ${j.mode === "bus" ? ` · partir ${countdown(leaveIn)}` : ""}
+      ${showLeave ? ` · partir ${countdown(leaveIn)}` : ""}
       ${j.cost !== undefined ? ` · ≈ ${euros(j.cost)}` : ""}</div>
     <ul class="legs">${j.legs.filter((l) => l.minutes !== 0 || l.type !== "walk").map(legHtml).join("")}</ul>
     <div class="journey-actions">
@@ -544,27 +776,40 @@ function showJourneyOnMap(j) {
   };
   const pt = (p) => [p.lat, p.lon];
   for (const leg of j.legs) {
+    // Tout en bleu : trait plein pour bus / vélo / voiture, pointillés ronds pour la marche
     if (leg.type === "bus") {
-      const route = state.routesById[leg.routeId];
       const path = leg.path || leg.stopsPath;
-      add(L.polyline(path, { color: route ? route.color : "#666", weight: 6, opacity: 0.9 }), path);
+      add(L.polyline(path, { color: ROUTE_BLUE, weight: 7, opacity: 1 }), path);
+      // Arrêts de montée et de descente
+      for (const s of [path[0], path[path.length - 1]]) {
+        L.circleMarker(s, { radius: 5, color: ROUTE_BLUE, weight: 3, fillColor: "#fff", fillOpacity: 1 }).addTo(planner.layer);
+      }
     } else {
       const [a, b] = legEnds(leg);
       if (!a || !b) continue;
       const path = leg.path || [pt(a), pt(b)]; // vrai chemin si disponible, sinon ligne droite
-      const style = leg.type === "walk" ? { color: "#555", weight: 4, dashArray: "2 8" }
-        : { color: leg.type === "bike" ? "#1E9E5A" : "#7B4FD6", weight: 5, dashArray: leg.path ? null : "10 8" };
-      add(L.polyline(path, style), path);
+      const style = leg.type === "walk"
+        ? { color: ROUTE_BLUE, weight: 5, dashArray: "1 9", lineCap: "round" }
+        : { color: ROUTE_BLUE, weight: 6, dashArray: leg.path ? null : "10 8" };
+      if (leg.type === "walk") { // pas de liseré blanc : les pointillés restent nets
+        L.polyline(path, style).addTo(planner.layer);
+        bounds.push(...path);
+      } else {
+        add(L.polyline(path, style), path);
+      }
     }
   }
-  for (const [place, label] of [[planner.from, "Départ"], [planner.to, "Arrivée"]]) {
-    L.circleMarker(pt(place), { radius: 8, color: "#fff", weight: 3, fillColor: label === "Départ" ? "#2E4A62" : "#C25A00",
-      fillOpacity: 1 }).bindTooltip(label).addTo(planner.layer);
-  }
+  L.circleMarker(pt(j.legs[0].from || planner.from), { radius: 8, color: ROUTE_BLUE, weight: 4, fillColor: "#fff", fillOpacity: 1 })
+    .bindTooltip("Départ").addTo(planner.layer);
+  L.circleMarker(pt(planner.to), { radius: 9, color: "#fff", weight: 3, fillColor: "#D93025", fillOpacity: 1 })
+    .bindTooltip("Arrivée").addTo(planner.layer);
+  const minutes = Math.round((j.arrival - j.leave) / 60000);
+  $("plan-clear").innerHTML = `<svg class="ico"><use href="#i-x"/></svg><b>${minutes} min</b> · ${formatDistance(journeyMeters(j))}
+    · ${formatTime(j.leave)} → ${formatTime(j.arrival)}`;
   planner.layer.addTo(map);
   showView("map");
   closeSheet();
-  if (bounds.length) map.fitBounds(bounds, { padding: [40, 40] });
+  if (bounds.length) map.fitBounds(bounds, { paddingTopLeft: [30, 190], paddingBottomRight: [30, 110] }) // place pour la barre du haut et les onglets;
   $("plan-clear").hidden = false;
 }
 
@@ -579,11 +824,24 @@ function planWhen() {
   return when;
 }
 
+let plannerRun = 0;
+
 async function runPlanner() {
   const out = $("plan-results");
+  const run = ++plannerRun;
   if (!planner.from || !planner.to) {
-    out.innerHTML = `<li class="empty">Choisis un départ et une arrivée dans les suggestions.</li>`;
+    out.innerHTML = `<li class="empty">${planner.from ? "Où veux-tu aller ? Tape une adresse, un lieu ou un arrêt, ou touche un lieu enregistré." : "Choisis un départ."}</li>`;
     return;
+  }
+  // « Ma position » : relue à chaque recherche
+  for (const side of ["from", "to"]) {
+    if (!planner[side].current) continue;
+    out.innerHTML = `<li class="empty">Localisation…</li>`;
+    try { planner[side] = await currentPosition(); } catch {
+      out.innerHTML = `<li class="empty">Position indisponible : autorise la localisation ou choisis un autre départ.</li>`;
+      return;
+    }
+    if (run !== plannerRun) return;
   }
   if (metersBetween(planner.from, planner.to) < 50) {
     out.innerHTML = `<li class="empty">Le départ et l'arrivée sont au même endroit.</li>`;
@@ -591,16 +849,25 @@ async function runPlanner() {
   }
   out.innerHTML = `<li class="empty">Recherche…</li>`;
   const when = planWhen();
+  const mode = planner.mode;
+  const want = (m) => mode === "all" || mode === m;
+  const { from, to } = planner;
   const [bus, bike, car] = await Promise.all([
-    busJourneys(planner.from, planner.to, when).catch((err) => { console.error(err); return []; }),
-    $("plan-bike").checked ? bikeJourney(planner.from, planner.to, when) : null,
-    $("plan-car").checked ? carJourney(planner.from, planner.to, when) : null,
+    want("bus") ? busJourneys(from, to, when).catch((err) => { console.error(err); return []; }) : [],
+    want("bike") ? bikeJourney(from, to, when) : null,
+    want("car") ? carJourney(from, to, when) : null,
   ]);
-  const walk = walkJourney(planner.from, planner.to, when);
-  planner.results = [...pickBusJourneys(bus), bike, car, walk].filter(Boolean);
+  if (run !== plannerRun) return; // une autre recherche a été lancée entre-temps
+  const list = [...pickBusJourneys(bus), bike, car];
+  if (mode === "bike") list.push(ownJourney("bike", from, to, when));
+  if (mode === "car") list.push(ownJourney("car", from, to, when));
+  if (want("walk")) list.push(walkJourney(from, to, when, mode === "walk" ? 300 : 45));
+  planner.results = list.filter(Boolean);
   if (!planner.results.length) {
-    out.innerHTML = `<li class="empty">Aucun itinéraire trouvé dans les 2 prochaines heures
-      (arrêts à plus de ${PLAN.walkMax} m, ou plus de bus à cette heure).</li>`;
+    out.innerHTML = `<li class="empty">${mode === "bus" || mode === "all"
+      ? `Aucun bus dans les 2 prochaines heures (arrêts à plus de ${PLAN.walkMax} m, ou plus de bus à cette heure).`
+      : mode === "bike" ? "Aucune station Vélo Optymo avec un vélo libre près du départ."
+      : "Aucune voiture d'autopartage disponible près du départ."}</li>`;
     return;
   }
   const results = planner.results;
@@ -621,14 +888,23 @@ async function runPlanner() {
   const tooLongWalk = (j) => j.mode === "bus" && j.legs.some((l) => l.type === "walk" && l.minutes > 20);
   const buses = results.filter((j) => j.mode === "bus");
   const goodBuses = buses.filter((j) => !tooLongWalk(j));
-  const others = results.filter((j) => j.mode !== "bus" && !(j.mode === "walk" && j.arrival - j.leave > 45 * 60000));
+  const others = results.filter((j) => j.mode !== "bus"
+    && !(j.mode === "walk" && mode !== "walk" && j.arrival - j.leave > 45 * 60000));
   results.splice(0, results.length, ...pickBusJourneys(goodBuses.length ? goodBuses : buses), ...others);
   render();
 }
 
+function renderModeTabs() {
+  for (const b of document.querySelectorAll("#plan-modes button")) b.classList.toggle("on", b.dataset.mode === planner.mode);
+}
+
+// Ouvre l'écran : départ = ma position par défaut (comme dans une appli de cartes)
 function openPlanner(to = null) {
-  if (to) { planner.to = to; $("plan-to").value = to.name; }
   showView("plan");
+  renderPlaceChips();
+  if (!planner.from) setPlannerPlace("from", MY_POSITION());
+  if (to) setPlannerPlace("to", to);
+  else if (!planner.to) { $("plan-to").focus(); runPlanner(); }
 }
 
 function setupPlanner() {
@@ -637,8 +913,35 @@ function setupPlanner() {
   $("plan-swap").addEventListener("click", () => {
     [planner.from, planner.to] = [planner.to, planner.from];
     [$("plan-from").value, $("plan-to").value] = [$("plan-to").value, $("plan-from").value];
+    updateSaveButton();
+    runPlanner();
   });
-  $("plan-go").addEventListener("click", runPlanner);
+  $("plan-time").addEventListener("change", runPlanner);
+  for (const b of document.querySelectorAll("#plan-modes button")) {
+    b.addEventListener("click", () => {
+      planner.mode = b.dataset.mode;
+      localStorage.setItem("planMode", planner.mode);
+      renderModeTabs();
+      runPlanner();
+    });
+  }
+  renderModeTabs();
+  $("plan-save-to").addEventListener("click", () => openPlaceEditor(null, { point: planner.to }));
+  // Éditeur de lieu
+  attachPlaceSearch($("place-search"), $("place-search-results"), (place) => {
+    placeEditor.point = place.current ? null : place;
+    if (place.current) {
+      currentPosition().then((p) => { placeEditor.point = { ...p, name: "Position enregistrée", current: undefined };
+        $("place-search").value = "Position enregistrée"; }).catch(() => alert("Position indisponible."));
+    }
+  }, { saved: false });
+  for (const b of document.querySelectorAll("#place-kinds button")) b.addEventListener("click", () => setPlaceKind(b.dataset.kind));
+  $("btn-save-place").addEventListener("click", savePlaceEditor);
+  $("btn-delete-place").addEventListener("click", deletePlace);
+  $("btn-cancel-place").addEventListener("click", () => $("place-editor").close());
+  $("btn-add-place").addEventListener("click", () => openPlaceEditor(null, {}));
+  renderPlaceChips();
+  renderPlaceSettings();
   $("chip-plan").addEventListener("click", () => openPlanner());
   $("btn-plan-back").addEventListener("click", () => showView("map"));
   $("plan-clear").addEventListener("click", () => {

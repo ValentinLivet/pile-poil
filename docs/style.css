@@ -572,3 +572,40 @@ button { font: inherit; color: inherit; }
 .journey-actions .journey-map { margin-top: 0; }
 .journey-gmaps { border: 1px solid var(--line); background: var(--page); color: var(--fg); border-radius: 10px;
   padding: 6px 12px; font-weight: 600; font-size: 13.3px; text-decoration: none; }
+
+/* ===================== Itinéraire façon appli de cartes ===================== */
+.plan-picker li.place-option { display: flex; align-items: center; gap: 10px; }
+.place-ico { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--page); color: var(--muted);
+  display: flex; align-items: center; justify-content: center; }
+.place-ico .ico { width: 17px; height: 17px; vertical-align: 0; }
+.place-ico .plan-kind { margin: 0; font-size: 8.5px; letter-spacing: -.2px; }
+.place-text { min-width: 0; }
+.place-text small { display: block; color: var(--muted); font-size: 12px; }
+.place-none { color: var(--muted); cursor: default; }
+.plan-places { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 10px -2px 0; padding: 0 2px; }
+.plan-places::-webkit-scrollbar { display: none; }
+.plan-place { flex: none; display: flex; align-items: center; gap: 6px; border: none; border-radius: 18px; padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.16); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.plan-place .ico { width: 16px; height: 16px; }
+.plan-place small { font-weight: 400; opacity: .75; }
+.plan-place.add { background: transparent; border: 1px dashed rgba(255, 255, 255, 0.5); }
+.plan-modes { display: flex; gap: 6px; margin-top: 10px; }
+.plan-modes button { flex: 1; display: flex; align-items: center; justify-content: center; height: 36px; border: none;
+  border-radius: 18px; background: rgba(255, 255, 255, 0.12); color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.plan-modes button .ico { width: 20px; height: 20px; }
+.plan-modes button.on { background: #D6E6FF; color: #0B4AA8; }
+.plan-save { display: flex; align-items: center; gap: 5px; border: none; border-radius: 16px; padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.16); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.plan-save[hidden] { display: none; }
+.plan-save .ico { width: 15px; height: 15px; }
+.journey-duration small { font-size: 14px; font-weight: 600; color: var(--muted); }
+.journey-modes .badge, .journey-modes .mode-pill { flex: none; }
+.legs { border-left-color: #9EC1F7; }
+.map-chip.plan-clear b { font-weight: 800; }
+.place-kinds { display: flex; gap: 6px; margin-top: 10px; }
+.place-kinds button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 4px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--page); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
+.place-kinds button.on { border-color: #1A6FE0; background: #D6E6FF; color: #0B4AA8; font-weight: 700; }
+.place-kinds .ico { width: 17px; height: 17px; }
+.place-row { display: flex; align-items: center; gap: 10px; text-align: left; }
+.place-row .ico { flex: none; width: 20px; height: 20px; color: var(--muted); }

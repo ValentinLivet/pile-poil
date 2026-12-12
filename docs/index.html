@@ -8,9 +8,9 @@
   <meta name="color-scheme" content="light dark">
   <!-- Sécurité (CSP) : le navigateur refuse tout code ou toute connexion hors de cette liste.
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=43"></script>
+  <script src="js/00-theme.js?v=46"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -46,6 +46,12 @@
       <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
       <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></symbol>
       <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></symbol>
+      <symbol id="i-work" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+      <symbol id="i-home-outline" viewBox="0 0 24 24"><path d="M4 20V10l8-6 8 6v10z"/><path d="M9.5 20v-5h5v5"/></symbol>
+      <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.2-6.5L15 17v4M8 12.5l1.5-4.5 3.5-1 2.5 3.5 2.5 1M12.2 14.5 11 8.5"/></symbol>
+      <symbol id="i-bus" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="14" rx="3"/><path d="M5 11h14M8 17.5V20M16 17.5V20"/><circle cx="8.5" cy="14.3" r=".8"/><circle cx="15.5" cy="14.3" r=".8"/></symbol>
       <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></symbol>
     </defs>
   </svg>
@@ -135,6 +141,27 @@
     </div>
   </dialog>
 
+  <!-- Lieu enregistré (Maison, Travail, …) -->
+  <dialog id="place-editor" class="traffic-dialog trip-editor">
+    <div class="traffic-head">
+      <h2 id="place-editor-title">Enregistrer un lieu</h2>
+      <button id="btn-cancel-place" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="place-kinds" class="place-kinds">
+      <button data-kind="home"><svg class="ico"><use href="#i-home"/></svg>Maison</button>
+      <button data-kind="work"><svg class="ico"><use href="#i-work"/></svg>Travail</button>
+      <button data-kind="other"><svg class="ico"><use href="#i-star"/></svg>Autre</button>
+    </div>
+    <input id="place-label" type="text" maxlength="30" placeholder="Nom (ex. Salle de sport)" autocomplete="off">
+    <input id="place-search" type="search" placeholder="Adresse, lieu ou arrêt" autocomplete="off">
+    <ul id="place-search-results" class="picker-results plan-picker"></ul>
+    <p id="place-editor-error" class="editor-error"></p>
+    <div class="settings-actions editor-actions">
+      <button id="btn-delete-place" class="settings-btn danger">Supprimer</button>
+      <button id="btn-save-place" class="settings-btn">Enregistrer</button>
+    </div>
+  </dialog>
+
   <!-- Vélos / autopartage : comment ça marche (résumé des infos Optymo) -->
   <dialog id="sharing-info" class="traffic-dialog sharing-info">
     <div class="traffic-head">
@@ -193,24 +220,31 @@
       </div>
       <div class="plan-fields">
         <div class="plan-inputs">
-          <input id="plan-from" type="search" placeholder="Départ : adresse, arrêt…" autocomplete="off">
+          <input id="plan-from" type="search" placeholder="Départ : adresse, lieu, arrêt…" autocomplete="off">
           <ul id="plan-from-results" class="picker-results plan-picker"></ul>
-          <input id="plan-to" type="search" placeholder="Arrivée : adresse, arrêt…" autocomplete="off">
+          <input id="plan-to" type="search" placeholder="Où allez-vous ? Adresse, lieu, arrêt…" autocomplete="off">
           <ul id="plan-to-results" class="picker-results plan-picker"></ul>
         </div>
         <button id="plan-swap" class="hero-btn round" aria-label="Inverser départ et arrivée"><svg class="ico"><use href="#i-swap"/></svg></button>
       </div>
+      <div id="plan-places" class="plan-places"></div>
+      <div id="plan-modes" class="plan-modes" role="tablist" aria-label="Mode de transport">
+        <button data-mode="all">Tous</button>
+        <button data-mode="bus" aria-label="Bus"><svg class="ico"><use href="#i-bus"/></svg></button>
+        <button data-mode="bike" aria-label="Vélo"><svg class="ico"><use href="#i-bike"/></svg></button>
+        <button data-mode="car" aria-label="Voiture"><svg class="ico"><use href="#i-car"/></svg></button>
+        <button data-mode="walk" aria-label="À pied"><svg class="ico"><use href="#i-walk"/></svg></button>
+      </div>
       <div class="plan-options">
         <label>Partir à <input id="plan-time" type="time"> <small>(vide = maintenant)</small></label>
-        <label><input id="plan-bike" type="checkbox" checked> Vélo</label>
-        <label><input id="plan-car" type="checkbox" checked> Voiture</label>
+        <button id="plan-save-to" class="plan-save" hidden><svg class="ico"><use href="#i-star"/></svg>Enregistrer l'arrivée</button>
       </div>
-      <button id="plan-go" class="trip-empty-btn">Rechercher</button>
     </div>
     <div class="view-body">
       <ul id="plan-results" class="plan-results"></ul>
       <p class="hint">Bus : horaires théoriques corrigés par le temps réel, au plus 1 correspondance.
-        Vélo et voiture : durées estimées, disponibilités en direct. Adresses : Base Adresse Nationale (api-adresse.data.gouv.fr). Chemins : OpenStreetMap (serveurs FOSSGIS).</p>
+        Vélo et voiture : durées calculées par les rues, disponibilités en direct. Adresses : Base Adresse Nationale (api-adresse.data.gouv.fr).
+        Lieux : OpenStreetMap via Photon (komoot). Chemins : OpenStreetMap (serveurs FOSSGIS).</p>
     </div>
   </section>
 
@@ -289,6 +323,14 @@
           <input id="set-motion" type="checkbox"></label>
       </div>
 
+      <h3 class="section-title">Mes lieux</h3>
+      <div class="card settings-list">
+        <div id="place-settings-list"></div>
+      </div>
+      <div class="settings-actions">
+        <button id="btn-add-place" class="settings-btn">Ajouter un lieu</button>
+      </div>
+
       <h3 class="section-title">Mes trajets</h3>
       <div class="card settings-list">
         <div id="trip-settings-list"></div>
@@ -339,16 +381,16 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=43"></script>
-  <script src="js/02-lines-stops.js?v=43"></script>
-  <script src="js/03-stop-sheet.js?v=43"></script>
-  <script src="js/04-traffic.js?v=43"></script>
-  <script src="js/05-ui.js?v=43"></script>
-  <script src="js/06-buses.js?v=43"></script>
-  <script src="js/07-sharing.js?v=43"></script>
-  <script src="js/08-predictions.js?v=43"></script>
-  <script src="js/09-trip.js?v=43"></script>
-  <script src="js/09b-planner.js?v=43"></script>
-  <script src="js/10-main.js?v=43"></script>
+  <script src="js/01-base.js?v=46"></script>
+  <script src="js/02-lines-stops.js?v=46"></script>
+  <script src="js/03-stop-sheet.js?v=46"></script>
+  <script src="js/04-traffic.js?v=46"></script>
+  <script src="js/05-ui.js?v=46"></script>
+  <script src="js/06-buses.js?v=46"></script>
+  <script src="js/07-sharing.js?v=46"></script>
+  <script src="js/08-predictions.js?v=46"></script>
+  <script src="js/09-trip.js?v=46"></script>
+  <script src="js/09b-planner.js?v=46"></script>
+  <script src="js/10-main.js?v=46"></script>
 </body>
 </html>
