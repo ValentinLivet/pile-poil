@@ -35,7 +35,9 @@ def main():
         if len(sys.argv) > 1:
             status = json.loads(open(sys.argv[1], encoding="utf-8").read())
         else:
-            with urllib.request.urlopen(STATUS_URL, timeout=30) as response:
+            # User-Agent explicite : Cloudflare refuse (403) celui de Python par défaut
+            request = urllib.request.Request(STATUS_URL, headers={"User-Agent": "PilePoil-verification/1.0"})
+            with urllib.request.urlopen(request, timeout=30) as response:
                 status = json.load(response)
     except Exception as err:  # site injoignable, réponse illisible…
         problem = f"La page d'état du collecteur ne répond pas : {err}"
