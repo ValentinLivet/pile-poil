@@ -3,3 +3,6 @@ gtfs/
 __pycache__/
 *.pyc
 .venv/
+
+# Infos personnelles pour Claude (jamais dans le dépôt public)
+CLAUDE.local.md

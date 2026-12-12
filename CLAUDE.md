@@ -2,20 +2,15 @@
 
 ## Objectif
 Application mobile (PWA installable) de transport en commun pour le réseau Optymo (Belfort),
-qui remplace l'app officielle actuellement en panne. Usage principal du créateur : trajet Maison -> travail en ligne 3.
+qui remplace l'app officielle actuellement en panne.
 Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfiguré pour un nouvel utilisateur
 (l'utilisateur aime tout pouvoir personnaliser). Partage prévu plus tard : amis, puis peut-être tout le monde.
 
 ## Utilisateur
-- Téléphone : Android (modèle non précisé), navigateur Chrome
-- Ses réglages à lui (pas dans le code ! seulement migrés sur son téléphone) :
-  Maison : arrêt "arrêt de la maison" (station parente 00000 ; quais 00000 et 00000)
-- Travail : arrêt "arrêt du travail" (station parente 00000 ; quais 00000 et 00000)
-  ATTENTION : ne pas confondre avec "un autre arrêt" (00000), un autre arrêt
-- Ligne habituelle : 3 (Valdoie - Gare TGV / Châtenois). La ligne 2 passe aussi à arrêt de la maison.
+- Infos personnelles (téléphone, arrêts habituels…) : dans CLAUDE.local.md, fichier local ignoré par Git.
+  Le dépôt est PUBLIC : n'y écrire aucune info personnelle (adresse, arrêts de domicile, e-mail, clé…).
 - Ne veut PAS coder lui-même : Claude écrit tout le code, l'utilisateur teste sur son téléphone.
 - Débutant en JS/HTML/CSS et GitHub, connaît Python/C/C++. Expliquer brièvement les choix techniques, en français.
-- Compte GitHub : ValentinLivet
 
 ## Architecture (décidée le 2026-12-10) : SANS SERVEUR
 - L'API temps réel Optymo renvoie `access-control-allow-origin: *` : le navigateur peut l'appeler directement,
@@ -23,8 +18,8 @@ Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfig
 - Front : site statique HTML/CSS/JavaScript simple, sans outil de build (pas de Vite, pas de framework),
   dans le dossier `docs/`. Carte Leaflet (chargée depuis le CDN unpkg) + tuiles OpenStreetMap.
 - Hébergement : GitHub Pages (gratuit), servi depuis le dossier `docs/` de la branche `main`.
-  Dépôt public : https://github.com/ValentinLivet/bus-belfort
-  Site en ligne : https://valentinlivet.github.io/bus-belfort/ (mis à jour ~1 min après chaque `git push`)
+  Dépôt public : https://github.com/ValentinLivet/pile-poil
+  Site en ligne : https://valentinlivet.github.io/pile-poil/ (mis à jour ~1 min après chaque `git push`)
   GitHub CLI installé : `C:\Program Files\GitHub CLI\gh.exe` (connecté au compte ValentinLivet)
 - Données statiques : `scripts/build_gtfs.py` (Python 3.12, bibliothèque standard uniquement) lit `gtfs.zip`
   et génère des JSON compacts dans `docs/data/`. Relancer ce script à chaque nouveau GTFS.
@@ -46,8 +41,7 @@ Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfig
 - Service worker : précharge aussi les fichiers `?v=N` cités dans index.html et supprime leurs anciennes versions.
 - Trajets personnalisés (09-trip.js, localStorage "trips" = [{id, a:{name,stop,walk}, b:{...}}], "activeTrip",
   marge commune dans "tripSettings".margin) : créés dans un éditeur (dialog #trip-editor, recherche d'arrêt).
-  Nouveau téléphone = aucun trajet (écran d'accueil « Créer un trajet »). Migration : un téléphone qui avait déjà
-  utilisé l'appli reçoit Maison(00000) ⇄ travail(00000) avec ses anciens temps de marche. Plusieurs trajets = onglets.
+  Nouveau téléphone = aucun trajet (écran d'accueil « Créer un trajet »). Plusieurs trajets = onglets.
   Sens : position (lieu dont l'arrêt est le plus proche), sinon l'heure ; le bouton ⇄ a le dernier mot. Raccourci d'icône « Mon trajet » = `./?view=trip` (manifeste).
 
 ## Commandes
@@ -111,7 +105,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 3. FAIT : mise en ligne sur GitHub Pages + PWA installable (docs/manifest.webmanifest, docs/sw.js,
    icônes générées par scripts/make_icons.py). Hors ligne : carte des lignes, arrêts, horaires et trajet
    marchent ; pas le fond de carte OSM ni le temps réel (jamais mis en cache).
-4. FAIT : écran "Mon trajet" (aller/retour arrêt de la maison <-> arrêt du travail), heure limite de départ,
+4. FAIT : écran "Mon trajet" (aller/retour), heure limite de départ,
    réglages marche/marge dans localStorage (clé "tripSettings"). S'ouvre au lancement.
 5. FAIT : annoncé vs prédit. Chaque bus est relié à un voyage GTFS (data/trips/<ligne>.json) :
    projection sur le parcours (segments entre arrêts), retard = heure observée - heure théorique,
@@ -129,7 +123,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 ## Conventions
 - À chaque modification d'un fichier js/ ou de style.css : augmenter le `?v=N` dans docs/index.html (cache du téléphone ;
   même numéro pour tous les fichiers js/)
-- Si on change la liste APP_SHELL ou la logique de docs/sw.js : augmenter `CACHE` ("bus-belfort-vN")
+- Si on change la liste APP_SHELL ou la logique de docs/sw.js : augmenter `CACHE` ("pile-poil-vN")
 - Les données JSON sont servies "cache puis réseau" : après un nouveau GTFS, la 2e ouverture montre les nouvelles
 - Code : noms de variables en anglais, commentaires en français
 - Petits commits Git, un par fonctionnalité
@@ -150,7 +144,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Logo : un P sans barre du bas dont la boucle est une horloge à midi pile (jambage et anneau sable #E8C77A
   sur fond ardoise #2E4A62, aiguilles blanche et sable, repères 12/3/6 h). Géométrie de référence dans
   scripts/make_icons.py, qui génère icon-192/512 (coins arrondis), icon-maskable-512, apple-touch-icon et logo.svg
-  (favicon + encart en haut de l'onglet Réglages). Le dépôt et le cache du service worker gardent le nom bus-belfort.
+  (favicon + encart en haut de l'onglet Réglages). Dépôt renommé pile-poil le 2026-12-13 (avant : bus-belfort).
 - Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris, Réglages. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
 - Thème : réglage localStorage "theme" = auto | light | dark (light par défaut), appliqué par l'attribut data-theme de <html>
   (petit script dans le <head> pour éviter un flash, puis applyTheme() dans js/05-ui.js qui change aussi le style de carte).

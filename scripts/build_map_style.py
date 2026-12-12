@@ -121,7 +121,7 @@ PROP_TYPES = {"fill": "fill", "line": "line", "text": "symbol", "background": "b
 
 def main():
     # User-Agent générique : le serveur refuse celui de Python par défaut
-    request = urllib.request.Request(SOURCE_URL, headers={"User-Agent": "bus-belfort-style-builder"})
+    request = urllib.request.Request(SOURCE_URL, headers={"User-Agent": "pile-poil-style-builder"})
     with urllib.request.urlopen(request, timeout=30) as response:
         liberty = json.load(response)
     light = apply(liberty, LIGHT)

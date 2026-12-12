@@ -25,7 +25,7 @@ GTFS_ZIP = ROOT / "gtfs.zip"
 META = ROOT / "docs" / "data" / "meta.json"
 # Adresse permanente de la ressource gtfs.zip du jeu "Réseau urbain Optymo" (redirige vers le dernier fichier)
 GTFS_URL = "https://www.data.gouv.fr/api/1/datasets/r/797c424e-7d28-4e65-84f6-6677e47d8a6e"
-USER_AGENT = "bus-belfort-gtfs-updater"
+USER_AGENT = "pile-poil-gtfs-updater"
 
 
 def feed_info(data):

@@ -11,7 +11,7 @@ crons = ["* * * * *"]
 [vars]
 # Clé publique VAPID (pas secrète : elle est aussi dans l'appli). La clé privée est un secret Cloudflare.
 VAPID_PUBLIC = "BKWY93trQq3jtOb_bdFsObZJW8XXQy3yntlJf8as334rrs0C5Bmctho1TDp_3Obak4MEzNlr2ZU2_xq_T-U2dwE"
-VAPID_SUBJECT = "https://valentinlivet.github.io/bus-belfort/"
+VAPID_SUBJECT = "https://valentinlivet.github.io/pile-poil/"
 ALLOWED_ORIGINS = "https://valentinlivet.github.io,http://localhost:8000"
 
 [[d1_databases]]

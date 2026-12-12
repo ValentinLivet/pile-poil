@@ -147,7 +147,7 @@ function renderTrafficList() {
       box.classList.remove("loading");
       box.innerHTML = "";
       if (!paragraphs.length) {
-        box.innerHTML = alert.link ? `<a href="${escapeHtml(alert.link)}" target="_blank" rel="noopener">Voir sur optymo.fr</a>` : "";
+        box.innerHTML = alert.link.startsWith("https://www.optymo.fr/") ? `<a href="${escapeHtml(alert.link)}" target="_blank" rel="noopener">Voir sur optymo.fr</a>` : "";
         return;
       }
       for (const text of paragraphs) {

@@ -102,7 +102,7 @@ async function init() {
   });
   // Partager l'application : menu de partage du téléphone, sinon copie du lien
   $("btn-share-app").addEventListener("click", async () => {
-    const url = "https://valentinlivet.github.io/bus-belfort/";
+    const url = "https://valentinlivet.github.io/pile-poil/";
     const data = { title: "Pile Poil", text: "Pile Poil : les bus Optymo de Belfort en temps réel, et l'heure pour partir pile à l'heure.", url };
     if (navigator.share) {
       try { await navigator.share(data); } catch { /* partage annulé */ }

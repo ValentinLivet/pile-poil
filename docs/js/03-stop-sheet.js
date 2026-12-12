@@ -216,7 +216,7 @@ function renderDepartures() {
     const li = document.createElement("li");
     li.innerHTML = `
       ${badgeHtml(state.routesById[dep.routeId])}
-      <span class="dest">→ ${dep.headsign}</span>
+      <span class="dest">→ ${escapeHtml(dep.headsign)}</span>
       <span class="time">${timeHtml(dep, relative)}</span>`;
     list.appendChild(li);
   }

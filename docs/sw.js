@@ -3,22 +3,20 @@
 // (carte des lignes, arrÃªts et horaires thÃ©oriques ; pas le fond de carte ni le temps rÃ©el).
 
 // Ã€ augmenter quand on change la liste APP_SHELL ou la stratÃ©gie ci-dessous
-const CACHE = "bus-belfort-v10";
+const CACHE = "pile-poil-v11";
 const PUSH_CONFIG = "pile-poil-push"; // adresse du serveur d'alertes + identifiant (écrit par js/09d-alerts.js)
 
 // Fichiers indispensables, tÃ©lÃ©chargÃ©s dÃ¨s l'installation
 const APP_SHELL = [
   "./",
   "index.html",
-  "manifest.webmanifest?v=3",
+  "manifest.webmanifest?v=4",
   "icons/icon-192.png",
   "icons/logo.svg",
   "data/routes.json",
   "data/stops.json",
   "data/calendar.json",
   "data/meta.json",
-  "data/departures/00000.json", // arrêt de la maison
-  "data/departures/00000.json", // arrêt du travail
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "data/map-light.json",

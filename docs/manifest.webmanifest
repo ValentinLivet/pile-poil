@@ -1,7 +1,7 @@
 {
   "name": "Pile Poil",
   "short_name": "Pile Poil",
-  "description": "Le bus, pile à l'heure. Bus Optymo à Belfort : carte, temps réel, horaires et trajet maison-travail",
+  "description": "Le bus, pile à l'heure. Bus Optymo à Belfort : carte, temps réel, horaires, trajets et alertes de départ",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

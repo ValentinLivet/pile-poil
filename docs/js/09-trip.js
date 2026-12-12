@@ -44,17 +44,7 @@ function cleanPlace(place, fallbackName) {
 
 function loadTrips() {
   let trips = readStorage("trips", null);
-  if (!Array.isArray(trips)) {
-    // Migration (avant le 2026-12-12, l'appli était réglée en dur sur arrêt de la maison <-> arrêt du travail) :
-    // un téléphone qui avait déjà utilisé l'appli garde ce trajet ; un nouveau téléphone commence vide.
-    const usedBefore = ["tripSettings", "favorites", "theme", "busMotion", "predictionLog"]
-      .some((key) => { try { return localStorage.getItem(key) !== null; } catch { return false; } });
-    const old = readStorage("tripSettings", {});
-    trips = usedBefore ? [{ id: "t1",
-      a: { name: "Maison", stop: "00000", walk: old.walkHome ?? 5 },
-      b: { name: "travail", stop: "00000", walk: old.walkWork ?? 5 } }] : [];
-    writeStorage("trips", trips);
-  }
+  if (!Array.isArray(trips)) trips = []; // nouveau téléphone : aucun trajet, l'utilisateur crée les siens
   return trips.filter((x) => x && typeof x.id === "string")
     .map((x) => ({ id: x.id, a: cleanPlace(x.a, "Départ"), b: cleanPlace(x.b, "Arrivée") }));
 }
@@ -239,7 +229,7 @@ async function renderTrip() {
       <span class="leave-chip">${urgent ? "Pars maintenant !" : countdown(leaveIn)}</span>
       <div class="leave-bus">
         ${badgeHtml(state.routesById[next.routeId])}
-        <span>→ ${next.headsign}</span>
+        <span>→ ${escapeHtml(next.headsign)}</span>
       </div>
       <div class="leave-detail">
         Bus à <strong>${formatTime(next.departure)}</strong> à ${fromName}
@@ -304,7 +294,7 @@ async function renderFavoriteStops() {
     try {
       raw = await loadStopDepartures(stop.id);
     } catch {
-      return `<div class="fav-card"><strong>${stop.name}</strong><p class="empty">Horaires indisponibles</p></div>`;
+      return `<div class="fav-card"><strong>${escapeHtml(stop.name)}</strong><p class="empty">Horaires indisponibles</p></div>`;
     }
     const favLines = stop.lines.filter((id) => isFavorite("lines", id));
     const deps = upcomingDepartures(raw, now)
@@ -317,11 +307,11 @@ async function renderFavoriteStops() {
       const minutes = Math.round((d.expected - now) / 60000);
       const relative = minutes <= 0 ? "maintenant" : countdown(minutes);
       return `<li>${badgeHtml(state.routesById[d.routeId])}
-        <span class="dest">→ ${d.headsign}</span>
+        <span class="dest">→ ${escapeHtml(d.headsign)}</span>
         <span class="time">${timeHtml(d, relative)}</span></li>`;
     }).join("");
     return `<div class="fav-card" data-stop="${stop.id}">
-      <div class="fav-card-head"><strong>${stop.name}</strong>
+      <div class="fav-card-head"><strong>${escapeHtml(stop.name)}</strong>
         <span class="city">${favLines.length ? "lignes favorites" : "toutes lignes"}</span></div>
       <ul class="departures">${rows || `<li><span class="empty">Aucun passage prévu.</span></li>`}</ul>
     </div>`;
