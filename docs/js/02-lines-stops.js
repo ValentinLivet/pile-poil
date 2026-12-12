@@ -58,12 +58,36 @@ function sortedRoutes() {
   return list;
 }
 
+// Met à jour l'interrupteur « Toutes les lignes » sans redessiner la liste (l'animation reste fluide)
+function updateLineAllSwitch(routes) {
+  const head = document.querySelector("#line-list .line-all");
+  if (!head) return;
+  const shown = routes.filter((r) => state.visibleRoutes.has(r.id)).length;
+  head.querySelector("input").checked = shown === routes.length;
+  head.querySelector("small").textContent = `${shown} sur ${routes.length} affichées`;
+}
+
 function renderLineList() {
   const list = $("line-list");
   list.innerHTML = "";
   const routes = sortedRoutes();
   if (routes.length === 0 && state.category === "favoris") {
     list.innerHTML = `<li class="empty">Touche l'étoile à côté d'une ligne pour l'ajouter à tes favoris.</li>`;
+  }
+  // En tête : un interrupteur pour afficher ou masquer d'un coup toutes les lignes de la catégorie
+  if (routes.length > 1) {
+    const allOn = routes.every((r) => state.visibleRoutes.has(r.id));
+    const head = document.createElement("li");
+    head.className = "line-all";
+    head.innerHTML = `<label><input type="checkbox" class="switch" ${allOn ? "checked" : ""}>
+      <span class="line-name">Toutes les lignes<small>${routes.filter((r) => state.visibleRoutes.has(r.id)).length} sur ${routes.length} affichées</small></span></label>`;
+    head.querySelector("input").addEventListener("change", (e) => {
+      routes.forEach((r) => setRouteVisible(r.id, e.target.checked));
+      renderLineList();
+      renderStops();
+      renderBuses();
+    });
+    list.appendChild(head);
   }
   for (const route of routes) {
     const fav = isFavorite("lines", route.id);
@@ -79,6 +103,7 @@ function renderLineList() {
       setRouteVisible(route.id, e.target.checked);
       renderStops();
       renderBuses();
+      updateLineAllSwitch(routes);
     });
     li.querySelector(".star").addEventListener("click", () => {
       toggleFavorite("lines", route.id);

@@ -120,18 +120,6 @@ async function init() {
       renderLineList();
     });
   }
-  $("btn-show-all").addEventListener("click", () => {
-    sortedRoutes().forEach((r) => setRouteVisible(r.id, true));
-    renderLineList();
-    renderStops();
-    renderBuses();
-  });
-  $("btn-hide-all").addEventListener("click", () => {
-    sortedRoutes().forEach((r) => setRouteVisible(r.id, false));
-    renderLineList();
-    renderStops();
-    renderBuses();
-  });
   $("btn-more").addEventListener("click", () => {
     state.shownCount += DEPARTURES_PAGE;
     renderDepartures();

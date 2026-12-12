@@ -741,3 +741,8 @@ input.switch:checked { background: var(--brand); }
 [data-theme="dark"] .share-app .ico { color: var(--sand); }
 .share-app span { font-weight: 700; font-size: 15px; }
 .share-app small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* « Toutes les lignes » : interrupteur général en tête de liste */
+.line-list li.line-all { background: color-mix(in srgb, var(--page) 60%, var(--card)); margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+.line-list li.line-all .line-name { font-weight: 700; }
+.line-list li.line-all small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
