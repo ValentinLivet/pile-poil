@@ -34,6 +34,11 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Sécurité : CSP dans index.html (liste blanche des domaines ; à compléter si on ajoute une source de données),
   aucun script en ligne ; tout texte venu de l'extérieur passe par escapeHtml avant d'aller dans du HTML ;
   build_gtfs.py nettoie les textes (<>"` remplacés) et valide les couleurs du GTFS (mis à jour sans relecture).
+- Collecteur de mesures (depuis le 2026-12-12) : `collector/` = Cloudflare Worker + Durable Object SQLite (offre gratuite),
+  déployé avec `npx.cmd wrangler deploy` (npx.cmd : PowerShell bloque npx.ps1). Relève les 2 flux Optymo toutes les 15 s
+  (5 min entre 1 h et 4 h 30), ne garde que les bus qui ont bougé, 180 jours. État public :
+  https://pile-poil-collecteur.pile-poil-collecteur.workers.dev/status ; /export protégé par le secret EXPORT_TOKEN
+  (pas encore créé). Analyse des retards habituels (ligne × tranche horaire × type de jour) prévue après 3-4 semaines.
 - Service worker : précharge aussi les fichiers `?v=N` cités dans index.html et supprime leurs anciennes versions.
 - Écran trajet : sens choisi selon la position (arrêt le plus proche entre arrêt de la maison et travail), sinon selon
   l'heure ; le bouton ⇄ a le dernier mot. Raccourci d'icône « Mon trajet » = `./?view=trip` (manifeste).
