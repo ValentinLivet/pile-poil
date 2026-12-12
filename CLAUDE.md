@@ -237,3 +237,22 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   Clé VAPID publique dans wrangler.toml et 09d ; clé privée = secret Cloudflare VAPID_PRIVATE (copie locale
   push-worker/.vapid-private, ignorée par Git). Déployer : cd push-worker ; npx wrangler deploy.
   Logs des envois : npx wrangler tail (dans push-worker). Resynchro à chaque ouverture (au plus toutes les 30 min).
+
+## Reste à faire (noté le 2026-12-13, alertes validées sur le téléphone)
+### Limites actuelles des alertes
+- Préparées pour 7 jours à chaque ouverture : sans ouverture pendant une semaine, plus d'alerte.
+  Piste : que le serveur prévienne (« ouvre l'appli ») quand il ne reste plus d'alerte, ou une synchro
+  en arrière-plan (Periodic Background Sync, Chrome Android seulement, PWA installée).
+- Heure calculée sur les horaires théoriques au moment de la synchro : pas de retard en direct.
+  Piste : le Worker interroge l'API temps réel Optymo ~15 min avant l'alerte et décale l'heure / le texte.
+- Une seule alerte par aller et par retour (voulu) ; pas d'alerte si aucun bus n'arrive à temps
+  (piste : prévenir « aucun bus à temps, pars plus tôt / autre itinéraire »).
+- Emploi du temps relié uniquement aux bouts d'un trajet direct (pas aux lieux enregistrés ni au planificateur
+  avec correspondances).
+- Jours fériés / vacances : pas gérés (piste : bouton « pas de cours cette semaine » ou dates d'exception).
+- Abonnement oublié par le serveur après 30 jours sans synchro.
+### Autres
+- Analyse des données du collecteur vers le 9 janvier 2027 (affiner les prédictions de retard).
+- Partage aux amis puis public : relire les textes, tester le premier lancement d'un nouvel utilisateur.
+- GTFS : surveiller l'expiration (la tâche hebdomadaire propose la mise à jour).
+- Import de l'emploi du temps (fichier .ics de l'ENT / Outlook) pour ne pas tout saisir à la main.
