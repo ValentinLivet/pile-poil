@@ -176,7 +176,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Recherche d'itinéraire (js/09b-planner.js, écran #view-plan, bouton « Itinéraire » à côté de la recherche de la carte
   et sur l'écran Trajet) : départ/arrivée = Ma position, arrêts, ou adresses (Base Adresse Nationale
   api-adresse.data.gouv.fr, CORS ok, ajoutée à la CSP). Bus : horaires data/trips (+ retard temps réel si suivi),
-  direct ou 1 correspondance (≤ 250 m à pied, 2 à 30 min d'attente), arrêts à ≤ 900 m, fenêtre 2 h ; par voyage
+  direct ou 1 correspondance (≤ 250 m à pied, 2 à 30 min d'attente) ; + 2 correspondances par une recherche par tours
+  type RAPTOR sur tout le réseau (twoTransferJourneys, ~6 ms), gardée seulement si elle fait gagner ≥ 10 min, arrêts à ≤ 900 m, fenêtre 2 h ; par voyage
   on garde la montée qui fait partir le plus tard ; filtre de dominance. Vélo : station la plus proche avec vélo
   / avec place (dispo actuelle), 17 km/h. Voiture : station d'autopartage la plus proche, estimation aller-retour.
   Marche si ≤ 45 min. Affichage immédiat avec estimations à vol d'oiseau, puis affiné avec les vrais chemins
@@ -184,7 +185,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   durées, coûts et tracés recalculés ; bus tracés le long de la ligne (busShape). Bouton « Ouvrir dans Google Maps »
   (lien maps/dir/?api=1, sans clé). L'API Google Directions est payante (clé + facturation) : non utilisée.
 - Itinéraire façon appli de cartes : départ = « Ma position » par défaut (relue à chaque recherche), recherche
-  automatique dès que départ + arrivée sont choisis. Suggestions : ma position, lieux enregistrés, arrêts, lieux
+  automatique dès que départ + arrivée sont choisis. « Partir maintenant » par défaut (select #plan-when). Cartes de
+  résultats entièrement cliquables. Suggestions : ma position (départ seulement), lieux enregistrés, arrêts, lieux
   OpenStreetMap (Photon photon.komoot.io, dans la CSP), adresses BAN. Onglets de mode (Tous / bus / vélo / voiture /
   à pied, mémorisé dans localStorage "planMode") ; vélo = Vélo Optymo + Mon vélo, voiture = Autopartage + Ma voiture.
   Tracé bleu (ROUTE_BLUE), durée + distance par trajet et par tronçon, résumé dans la pastille de la carte.

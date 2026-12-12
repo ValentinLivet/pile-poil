@@ -298,7 +298,8 @@ function updateSaveButton() {
 }
 
 function setupPlaceField(side) {
-  attachPlaceSearch($(`plan-${side}`), $(`plan-${side}-results`), (place) => setPlannerPlace(side, place));
+  attachPlaceSearch($(`plan-${side}`), $(`plan-${side}-results`), (place) => setPlannerPlace(side, place),
+    { position: side === "from" }); // « Ma position » n'a de sens qu'au départ
 }
 
 // ---------- Calcul : bus ----------
@@ -481,6 +482,156 @@ async function busJourneys(from, to, when) {
     }
   }
   return journeys;
+}
+
+// ---------- Bus avec 2 correspondances (recherche par tours, principe RAPTOR) ----------
+// Tour 1 = un bus, tour 2 = + 1 correspondance, tour 3 = + 2 correspondances. À chaque tour, on regarde tous
+// les voyages du réseau : on peut monter à un arrêt atteint au tour précédent (avec le battement minimum),
+// et on note l'heure d'arrivée la plus tôt à chaque arrêt suivant. Puis on ajoute les correspondances à pied.
+// Il faut les horaires de toutes les lignes (1,8 Mo la première fois, ensuite en cache).
+
+let quayIndex = null;
+function quayInfoMap() {
+  if (!quayIndex) {
+    quayIndex = new Map();
+    for (const stop of state.stops) for (const q of stop.quays) quayIndex.set(q.id, { ...q, stop });
+  }
+  return quayIndex;
+}
+
+let footpaths = null; // quai -> [{ quayId, walk (min) }] à moins de PLAN.transferMax
+function footpathMap() {
+  if (footpaths) return footpaths;
+  footpaths = new Map();
+  const quays = [...quayInfoMap().values()];
+  const cell = (q) => `${Math.floor(q.lat * 200)},${Math.floor(q.lon * 140)}`; // cases d'environ 550 × 530 m
+  const grid = new Map();
+  for (const q of quays) { const k = cell(q); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(q); }
+  for (const q of quays) {
+    const list = [];
+    const [cy, cx] = cell(q).split(",").map(Number);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      for (const o of grid.get(`${cy + dy},${cx + dx}`) || []) {
+        if (o.id === q.id) continue;
+        const d = metersBetween(q, o);
+        if (d <= PLAN.transferMax) list.push({ quayId: o.id, walk: d < 30 ? 0 : walkMinutes(d) });
+      }
+    }
+    footpaths.set(q.id, list);
+  }
+  return footpaths;
+}
+
+async function twoTransferJourneys(from, to, when) {
+  const startQuays = quaysNear(from, PLAN.walkMax);
+  const endQuays = quaysNear(to, PLAN.walkMax);
+  if (!startQuays.length || !endQuays.length) return [];
+  const routes = (await Promise.allSettled(state.routes.map((r) => ensureRouteTrips(r.id))))
+    .filter((r) => r.status === "fulfilled").map((r) => r.value);
+  const horizon = when.getTime() + (PLAN.window + 120) * 60000;
+  // Voyages utiles : heures (ms) et quais de chaque passage, calculés une fois
+  const trips = [];
+  for (const route of routes) {
+    for (const entry of activeTrips(route, when)) {
+      const times = entry.trip.times;
+      const delay = (liveDelay(entry.trip.tripId, entry.offset) || 0) * 1000;
+      const base = entry.day.getTime() + delay;
+      const last = base + times[times.length - 1][1] * 1000;
+      const first = base + times[0][1] * 1000;
+      if (last < when.getTime() || first > horizon) continue;
+      trips.push({ entry, at: times.map(([, s]) => base + s * 1000), quays: times.map(([i]) => route.stops[i].id) });
+    }
+  }
+  const walks = footpathMap();
+  const endWalk = new Map(endQuays.map((q) => [q.quayId, q]));
+  const transferMs = PLAN.transferMin * 60000;
+  const results = [];
+  let start = when.getTime();
+
+  // Plusieurs départs successifs pour proposer plusieurs horaires
+  for (let attempt = 0; attempt < 3 && start < when.getTime() + PLAN.window * 60000; attempt++) {
+    // labels[k] : quai -> { time, ready, parent } (ready = heure à partir de laquelle on peut monter dans un bus)
+    const labels = [new Map()];
+    for (const q of startQuays) {
+      const time = start + q.walk * 60000;
+      labels[0].set(q.quayId, { time, ready: time, start: q });
+    }
+    for (let k = 1; k <= 3; k++) {
+      const previous = labels[k - 1];
+      const current = new Map();
+      for (const trip of trips) {
+        let board = -1;
+        for (let i = 0; i < trip.quays.length; i++) {
+          const q = trip.quays[i];
+          if (board >= 0) {
+            const best = current.get(q);
+            if (!best || trip.at[i] < best.time) {
+              current.set(q, { time: trip.at[i], ready: trip.at[i] + transferMs, bus: { trip, board, alight: i } });
+            }
+          }
+          if (board < 0) {
+            const label = previous.get(q);
+            if (label && label.ready <= trip.at[i] && i < trip.quays.length - 1
+              && !(label.bus && label.bus.trip.entry.route === trip.entry.route)) board = i; // pas de « 3 puis 3 »
+          }
+        }
+      }
+      // Correspondances à pied entre quais proches
+      for (const [q, label] of [...current]) {
+        if (!label.bus) continue;
+        for (const n of walks.get(q) || []) {
+          if (!n.walk) continue;
+          const time = label.time + n.walk * 60000;
+          const best = current.get(n.quayId);
+          if (!best || time < best.time) current.set(n.quayId, { time, ready: time + transferMs, foot: { from: q, walk: n.walk } });
+        }
+      }
+      labels.push(current);
+    }
+    // Meilleure arrivée avec exactement 3 bus
+    let target = null;
+    for (const [q, end] of endWalk) {
+      const label = labels[3].get(q);
+      if (!label || !label.bus) continue;
+      const arrival = label.time + end.walk * 60000;
+      if (!target || arrival < target.arrival) target = { q, arrival, end };
+    }
+    if (!target) break;
+    const journey = rebuildJourney(labels, target, from, to);
+    if (!journey) break;
+    results.push(journey);
+    start = journey.leave.getTime() + 60000; // départ suivant
+  }
+  return results;
+}
+
+// Remonte les étiquettes depuis l'arrivée pour reconstituer les étapes
+function rebuildJourney(labels, target, from, to) {
+  const quays = quayInfoMap();
+  const legs = [{ type: "walk", minutes: target.end.walk, fromPoint: target.end.stop, to }];
+  let q = target.q;
+  let busCount = 0;
+  for (let k = 3; k >= 1; k--) {
+    let label = labels[k].get(q);
+    if (!label) return null;
+    if (label.foot) {
+      legs.unshift({ type: "walk", minutes: label.foot.walk, toName: quays.get(q)?.stop.name || "", transfer: true,
+        fromPoint: quays.get(label.foot.from), toPoint: quays.get(q) });
+      q = label.foot.from;
+      label = labels[k].get(q);
+    }
+    if (!label || !label.bus) return null;
+    const { trip, board, alight } = label.bus;
+    legs.unshift(busLeg(trip.entry, board, alight, new Date(trip.at[board]), new Date(trip.at[alight])));
+    busCount++;
+    q = trip.quays[board];
+  }
+  const start = labels[0].get(q);
+  if (!start || busCount !== 3) return null;
+  legs.unshift({ type: "walk", minutes: start.start.walk, toName: start.start.stop.name, from, toPoint: start.start.stop });
+  const firstBus = legs.find((l) => l.type === "bus");
+  return { mode: "bus", transfers: 2, legs, leave: new Date(firstBus.depart - start.start.walk * 60000),
+    arrival: new Date(target.arrival) };
 }
 
 function busLeg(entry, from, to, depart, arrive) {
@@ -747,7 +898,7 @@ function journeyHtml(j, index, now) {
   const distance = formatDistance(journeyMeters(j));
   const modes = j.legs.filter((l) => l.type !== "walk").map((l) =>
     l.type === "bus" ? badgeHtml(state.routesById[l.routeId]) : `<span class="mode-pill">${l.type === "bike" ? BIKE_SVG : CAR_SVG}</span>`).join("›");
-  const title = j.mode === "bus" ? (j.transfers ? "1 correspondance" : "Direct") : MODE_LABELS[j.mode];
+  const title = j.mode === "bus" ? (j.transfers ? `${j.transfers} correspondance${j.transfers > 1 ? "s" : ""}` : "Direct") : MODE_LABELS[j.mode];
   const showLeave = j.mode === "bus" && leaveIn >= 0;
   return `<li class="journey" data-index="${index}">
     <div class="journey-head">
@@ -759,7 +910,7 @@ function journeyHtml(j, index, now) {
       ${j.cost !== undefined ? ` · ≈ ${euros(j.cost)}` : ""}</div>
     <ul class="legs">${j.legs.filter((l) => l.minutes !== 0 || l.type !== "walk").map(legHtml).join("")}</ul>
     <div class="journey-actions">
-      <button class="journey-map">Voir sur la carte</button>
+      <span class="journey-hint"><svg class="ico"><use href="#i-map"/></svg>Voir sur la carte</span>
       <a class="journey-gmaps" href="${googleMapsUrl(j)}" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
     </div>
   </li>`;
@@ -814,8 +965,8 @@ function showJourneyOnMap(j) {
 }
 
 function planWhen() {
-  const value = $("plan-time").value; // "HH:MM" ou vide = maintenant
   const now = new Date();
+  const value = $("plan-when").value === "at" ? $("plan-time").value : ""; // "HH:MM", ou "" = maintenant
   if (!value) return now;
   const [h, m] = value.split(":").map(Number);
   const when = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
@@ -853,7 +1004,10 @@ async function runPlanner() {
   const want = (m) => mode === "all" || mode === m;
   const { from, to } = planner;
   const [bus, bike, car] = await Promise.all([
-    want("bus") ? busJourneys(from, to, when).catch((err) => { console.error(err); return []; }) : [],
+    want("bus") ? Promise.all([busJourneys(from, to, when), twoTransferJourneys(from, to, when)])
+      .then(([simple, more]) => simple.concat(more.filter((j) => !simple.some((s) =>
+        s.leave >= j.leave && s.arrival - j.arrival <= 10 * 60000)))) // 2 correspondances : au moins 10 min gagnées
+      .catch((err) => { console.error(err); return []; }) : [],
     want("bike") ? bikeJourney(from, to, when) : null,
     want("car") ? carJourney(from, to, when) : null,
   ]);
@@ -875,8 +1029,12 @@ async function runPlanner() {
     if (planner.results !== results) return; // une autre recherche a été lancée entre-temps
     const now = new Date();
     out.innerHTML = results.map((j, i) => journeyHtml(j, i, now)).join("");
-    for (const button of out.querySelectorAll(".journey-map")) {
-      button.addEventListener("click", () => showJourneyOnMap(results[+button.closest(".journey").dataset.index]));
+    // Toute la carte du trajet est cliquable (sauf le lien Google Maps, qui garde son rôle)
+    for (const card of out.querySelectorAll(".journey")) {
+      card.addEventListener("click", (event) => {
+        if (event.target.closest("a")) return;
+        showJourneyOnMap(results[+card.dataset.index]);
+      });
     }
   };
   render(); // tout de suite avec les estimations…
@@ -917,6 +1075,15 @@ function setupPlanner() {
     runPlanner();
   });
   $("plan-time").addEventListener("change", runPlanner);
+  $("plan-when").addEventListener("change", () => {
+    const at = $("plan-when").value === "at";
+    $("plan-time").hidden = !at;
+    if (at && !$("plan-time").value) {
+      const now = new Date();
+      $("plan-time").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    }
+    runPlanner();
+  });
   for (const b of document.querySelectorAll("#plan-modes button")) {
     b.addEventListener("click", () => {
       planner.mode = b.dataset.mode;

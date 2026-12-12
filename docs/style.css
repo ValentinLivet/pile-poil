@@ -609,3 +609,12 @@ button { font: inherit; color: inherit; }
 .place-kinds .ico { width: 17px; height: 17px; }
 .place-row { display: flex; align-items: center; gap: 10px; text-align: left; }
 .place-row .ico { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.plan-options select { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 10px; border: none; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.16); color: inherit; }
+.plan-options select option { color: #1A2430; }
+.plan-options input[type="time"][hidden] { display: none; }
+.journey { cursor: pointer; transition: transform .1s; }
+.journey:active { transform: scale(0.99); }
+.journey-hint { display: flex; align-items: center; gap: 5px; color: #1A6FE0; font-size: 13px; font-weight: 600; }
+.journey-hint .ico { width: 16px; height: 16px; }
+.journey-actions { justify-content: space-between; align-items: center; }

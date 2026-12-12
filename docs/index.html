@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=46"></script>
+  <script src="js/00-theme.js?v=47"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -236,13 +236,14 @@
         <button data-mode="walk" aria-label="À pied"><svg class="ico"><use href="#i-walk"/></svg></button>
       </div>
       <div class="plan-options">
-        <label>Partir à <input id="plan-time" type="time"> <small>(vide = maintenant)</small></label>
+        <select id="plan-when" aria-label="Heure de départ"><option value="now">Partir maintenant</option><option value="at">Partir à…</option></select>
+        <input id="plan-time" type="time" aria-label="Heure de départ" hidden>
         <button id="plan-save-to" class="plan-save" hidden><svg class="ico"><use href="#i-star"/></svg>Enregistrer l'arrivée</button>
       </div>
     </div>
     <div class="view-body">
       <ul id="plan-results" class="plan-results"></ul>
-      <p class="hint">Bus : horaires théoriques corrigés par le temps réel, au plus 1 correspondance.
+      <p class="hint">Bus : horaires théoriques corrigés par le temps réel, jusqu'à 2 correspondances.
         Vélo et voiture : durées calculées par les rues, disponibilités en direct. Adresses : Base Adresse Nationale (api-adresse.data.gouv.fr).
         Lieux : OpenStreetMap via Photon (komoot). Chemins : OpenStreetMap (serveurs FOSSGIS).</p>
     </div>
@@ -381,16 +382,16 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=46"></script>
-  <script src="js/02-lines-stops.js?v=46"></script>
-  <script src="js/03-stop-sheet.js?v=46"></script>
-  <script src="js/04-traffic.js?v=46"></script>
-  <script src="js/05-ui.js?v=46"></script>
-  <script src="js/06-buses.js?v=46"></script>
-  <script src="js/07-sharing.js?v=46"></script>
-  <script src="js/08-predictions.js?v=46"></script>
-  <script src="js/09-trip.js?v=46"></script>
-  <script src="js/09b-planner.js?v=46"></script>
-  <script src="js/10-main.js?v=46"></script>
+  <script src="js/01-base.js?v=47"></script>
+  <script src="js/02-lines-stops.js?v=47"></script>
+  <script src="js/03-stop-sheet.js?v=47"></script>
+  <script src="js/04-traffic.js?v=47"></script>
+  <script src="js/05-ui.js?v=47"></script>
+  <script src="js/06-buses.js?v=47"></script>
+  <script src="js/07-sharing.js?v=47"></script>
+  <script src="js/08-predictions.js?v=47"></script>
+  <script src="js/09-trip.js?v=47"></script>
+  <script src="js/09b-planner.js?v=47"></script>
+  <script src="js/10-main.js?v=47"></script>
 </body>
 </html>
