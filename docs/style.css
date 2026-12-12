@@ -746,3 +746,10 @@ input.switch:checked { background: var(--brand); }
 .line-list li.line-all { background: color-mix(in srgb, var(--page) 60%, var(--card)); margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
 .line-list li.line-all .line-name { font-weight: 700; }
 .line-list li.line-all small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+
+/* Écran Arrêts et lignes : onglets sous la recherche */
+.stops-tabs { margin-top: 12px; }
+.stops-tabs button { height: 34px; font-size: 14px; }
+.stop-dist { margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--brand); }
+[data-theme="dark"] .stop-dist { color: var(--sand); }
+#stop-sections > .section-title:first-child { margin-top: 0; }

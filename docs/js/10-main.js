@@ -90,6 +90,7 @@ async function init() {
   });
   $("btn-locate").addEventListener("click", () => locateUser());
   $("search").addEventListener("input", renderStopSearch);
+  for (const b of document.querySelectorAll("#stops-tabs button")) b.addEventListener("click", () => setStopsTab(b.dataset.tab));
   // Tri des lignes : un appui bascule entre numéro (1-9) et nom (A-Z)
   $("sort").addEventListener("click", () => {
     state.sort = state.sort === "name" ? "number" : "name";
