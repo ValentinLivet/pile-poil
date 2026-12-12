@@ -27,7 +27,7 @@ RING = (92, 64, 28, 15)               # anneau : centre x, y, rayon, épaisseur
 HAND_LONG = ((92, 64), (92, 48), 5)   # aiguille longue (blanche) : départ, bout, largeur
 HAND_SHORT = ((92, 64), (92, 54), 5)  # aiguille courte (sable)
 DOT = (92, 64, 4.5)                   # point central
-TICKS = [(92, 47), (109, 64), (92, 81)]  # repères 12, 3 et 6 h
+TICKS = [(92, 47), (109, 64), (92, 81), (75, 64)]  # repères 12, 3, 6 et 9 h
 TICK_R = 2.2
 CORNER = 34                           # arrondi du fond (versions à coins arrondis)
 
