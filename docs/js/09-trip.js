@@ -1,40 +1,88 @@
-// Pile Poil — Écran « Mon trajet » (arrêt de la maison <-> travail) et heure limite pour partir.
+// Pile Poil — Écran « Trajet » : trajets choisis par l'utilisateur (A <-> B) et heure limite pour partir.
 // Les fichiers de js/ sont chargés dans l'ordre (index.html) et partagent leurs variables globales.
 
 "use strict";
 
-// ---------- Écran "Mon trajet" (Maison <-> travail) ----------
+// ---------- Écran "Trajet" ----------
+// Rien n'est préconfiguré : l'utilisateur crée ses trajets (ex. Maison <-> Travail).
+// Un trajet = deux lieux A et B, chacun avec un nom, son arrêt et le temps de marche jusqu'à l'arrêt.
+// L'écran montre A -> B ou B -> A (bouton ⇄, sinon selon la position ou l'heure).
 
-const HOME_STOP = "00000"; // arrêt de la maison (station parente)
-const WORK_STOP = "00000"; // arrêt du travail (station parente)
 const TRIP_SHOWN = 6;      // nombre de bus listés
+const DEFAULT_SETTINGS = { margin: 2 }; // marge de sécurité (min), commune à tous les trajets
 
-// Réglages par défaut, modifiables dans l'écran et gardés dans le téléphone (localStorage)
-const DEFAULT_SETTINGS = { walkHome: 5, walkWork: 5, margin: 2 };
-
-function loadSettings() {
+function readStorage(key, fallback) {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("tripSettings") || "{}") };
+    const value = JSON.parse(localStorage.getItem(key) || "null");
+    return value === null ? fallback : value;
   } catch {
-    return { ...DEFAULT_SETTINGS }; // localStorage indisponible (navigation privée…)
+    return fallback; // localStorage indisponible (navigation privée…) ou données abîmées
   }
 }
 
+function writeStorage(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* tant pis : vaut pour cette visite */ }
+}
+
+function loadSettings() {
+  const saved = readStorage("tripSettings", {});
+  return { ...DEFAULT_SETTINGS, margin: Number.isFinite(saved.margin) ? saved.margin : DEFAULT_SETTINGS.margin };
+}
+
 function saveSettings() {
-  try {
-    localStorage.setItem("tripSettings", JSON.stringify(trip.settings));
-  } catch { /* tant pis : les réglages valent pour cette visite seulement */ }
+  writeStorage("tripSettings", trip.settings);
+}
+
+// Lieu valide = nom texte + arrêt texte + marche en minutes
+function cleanPlace(place, fallbackName) {
+  return {
+    name: typeof place?.name === "string" && place.name.trim() ? place.name.trim().slice(0, 30) : fallbackName,
+    stop: typeof place?.stop === "string" ? place.stop : "",
+    walk: Math.max(0, Math.min(60, parseInt(place?.walk, 10) || 0)),
+  };
+}
+
+function loadTrips() {
+  let trips = readStorage("trips", null);
+  if (!Array.isArray(trips)) {
+    // Migration (avant le 2026-12-12, l'appli était réglée en dur sur arrêt de la maison <-> arrêt du travail) :
+    // un téléphone qui avait déjà utilisé l'appli garde ce trajet ; un nouveau téléphone commence vide.
+    const usedBefore = ["tripSettings", "favorites", "theme", "busMotion", "predictionLog"]
+      .some((key) => { try { return localStorage.getItem(key) !== null; } catch { return false; } });
+    const old = readStorage("tripSettings", {});
+    trips = usedBefore ? [{ id: "t1",
+      a: { name: "Maison", stop: "00000", walk: old.walkHome ?? 5 },
+      b: { name: "travail", stop: "00000", walk: old.walkWork ?? 5 } }] : [];
+    writeStorage("trips", trips);
+  }
+  return trips.filter((x) => x && typeof x.id === "string")
+    .map((x) => ({ id: x.id, a: cleanPlace(x.a, "Départ"), b: cleanPlace(x.b, "Arrivée") }));
+}
+
+function saveTrips() {
+  writeStorage("trips", trip.list);
+  writeStorage("activeTrip", trip.activeId);
 }
 
 const trip = {
   settings: loadSettings(),
-  // Sens par défaut tant qu'on n'a pas la position : le matin on va à l'travail, l'après-midi on rentre.
-  // Dès que la position est connue, autoTripDirection choisit selon l'arrêt le plus proche.
+  list: loadTrips(),
+  activeId: readStorage("activeTrip", null),
+  // Sens : "aller" = A -> B. Par défaut le matin A -> B, l'après-midi B -> A ;
+  // dès que la position est connue, autoTripDirection part du lieu le plus proche.
   direction: new Date().getHours() < 12 ? "aller" : "retour",
   directionByUser: false, // true si l'utilisateur a inversé lui-même le sens : on ne le change plus
-  directionFromPosition: false,
+  lastPosition: null,
   rawCache: {}, // id arrêt -> horaires bruts déjà téléchargés
 };
+
+function activeTrip() {
+  return trip.list.find((x) => x.id === trip.activeId) || trip.list[0] || null;
+}
+
+function stopById(id) {
+  return state.stops.find((s) => s.id === id);
+}
 
 // Horaires bruts d'un arrêt, téléchargés une seule fois (partagé par la fiche arrêt et l'écran trajet).
 // On garde la promesse : deux demandes simultanées ne déclenchent qu'un seul téléchargement.
@@ -61,7 +109,6 @@ async function findTrips(fromId, toId, now) {
     if (!dep) continue;
     const delay = dep.prediction ? dep.prediction.delay : null;
     trips.push({
-      spread: dep.prediction ? dep.prediction.spread : null,
       departure: dep.expected,
       scheduled: d.time,
       arrival: new Date(arrival.time.getTime() + (delay || 0) * 1000),
@@ -81,8 +128,7 @@ async function findTrips(fromId, toId, now) {
 function tripDelayHtml(t) {
   if (t.delay === null) return `<span class="theoretical">horaire théorique</span>`;
   return `<span class="delay ${delayClass(t.delay)}">temps réel · ${delayText(t.delay)}</span>`
-    + (Math.round(t.delay / 60) !== 0 ? ` · annoncé ${formatTime(t.scheduled)}` : "")
-    + (t.spread !== null && t.spread !== undefined ? ` · fiable à ${spreadText(t.spread)}` : "");
+    + (Math.round(t.delay / 60) !== 0 ? ` · annoncé ${formatTime(t.scheduled)}` : "");
 }
 
 function minutesBetween(later, earlier) {
@@ -95,16 +141,50 @@ function countdown(minutes) {
   return `dans ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
-async function renderTrip() {
-  const aller = trip.direction === "aller";
-  const fromId = aller ? HOME_STOP : WORK_STOP;
-  const toId = aller ? WORK_STOP : HOME_STOP;
-  const walk = aller ? trip.settings.walkHome : trip.settings.walkWork;
-  const leaveFrom = aller ? "de chez toi" : "de l'travail";
-  const fromName = state.stops.find((s) => s.id === fromId).name;
-  const toName = state.stops.find((s) => s.id === toId).name;
+// Onglets des trajets (affichés s'il y en a plusieurs)
+function renderTripTabs() {
+  const tabs = $("trip-tabs");
+  tabs.hidden = trip.list.length < 2;
+  const current = activeTrip();
+  tabs.innerHTML = "";
+  for (const x of trip.list) {
+    const button = document.createElement("button");
+    button.textContent = `${x.a.name} ⇄ ${x.b.name}`;
+    button.classList.toggle("active", x === current);
+    button.addEventListener("click", () => {
+      trip.activeId = x.id;
+      trip.directionByUser = false;
+      saveTrips();
+      if (trip.lastPosition) autoTripDirection(trip.lastPosition, false);
+      renderTrip();
+    });
+    tabs.appendChild(button);
+  }
+}
 
-  $("trip-route").textContent = `${fromName} → ${toName}`;
+async function renderTrip() {
+  renderTripTabs();
+  renderTraffic(); // bandeau info trafic : dépend du trajet affiché
+  const current = activeTrip();
+  const ready = current && stopById(current.a.stop) && stopById(current.b.stop);
+  $("trip-empty").hidden = Boolean(ready);
+  $("trip-content").hidden = !ready;
+  $("btn-swap").hidden = !ready;
+  $("btn-edit-trip").hidden = !ready;
+  if (!ready) {
+    $("trip-route").textContent = "Trajet";
+    $("trip-main").innerHTML = "";
+    return;
+  }
+  const aller = trip.direction === "aller";
+  const from = aller ? current.a : current.b;
+  const to = aller ? current.b : current.a;
+  const fromId = from.stop;
+  const toId = to.stop;
+  const walk = from.walk;
+  const fromName = stopById(fromId).name;
+
+  $("trip-route").textContent = `${from.name} → ${to.name}`;
 
   const now = new Date();
   let trips;
@@ -126,7 +206,9 @@ async function renderTrip() {
   const next = catchable[0];
 
   if (!next) {
-    $("trip-main").innerHTML = `<p class="leave leave-label">Aucun bus prévu d'ici demain.</p>`;
+    $("trip-main").innerHTML = `<p class="leave leave-label">${trips.length || fromId === toId
+      ? "Aucun bus prévu d'ici demain."
+      : "Aucun bus direct entre ces deux arrêts (sans changement)."}</p>`;
     $("trip-list").innerHTML = "";
     return;
   }
@@ -135,7 +217,7 @@ async function renderTrip() {
   const urgent = leaveIn <= 2;
   $("trip-main").innerHTML = `
     <div class="leave${urgent ? " urgent" : ""}">
-      <div class="leave-label">Pars ${leaveFrom} avant</div>
+      <div class="leave-label">Pars de « ${escapeHtml(from.name)} » avant</div>
       <div class="leave-time">${formatTime(next.leave)}</div>
       <span class="leave-chip">${urgent ? "Pars maintenant !" : countdown(leaveIn)}</span>
       <div class="leave-bus">
@@ -260,50 +342,155 @@ function renderFavorites() {
   renderFavoriteLines();
 }
 
+// ---------- Réglages des trajets ----------
+
 function renderTripSettings() {
-  $("set-walk-home").value = trip.settings.walkHome;
-  $("set-walk-work").value = trip.settings.walkWork;
   $("set-margin").value = trip.settings.margin;
+  const list = $("trip-settings-list");
+  list.innerHTML = "";
+  if (!trip.list.length) {
+    list.innerHTML = `<p class="empty settings-about">Aucun trajet pour l'instant.</p>`;
+  }
+  for (const x of trip.list) {
+    const row = document.createElement("button");
+    row.className = "settings-row trip-row";
+    const stopName = (id) => escapeHtml(stopById(id)?.name || "arrêt ?");
+    row.innerHTML = `<span>${escapeHtml(x.a.name)} ⇄ ${escapeHtml(x.b.name)}
+      <small>${stopName(x.a.stop)} ⇄ ${stopName(x.b.stop)} · marche ${x.a.walk} / ${x.b.walk} min</small></span>
+      <span class="trip-row-edit">Modifier</span>`;
+    row.addEventListener("click", () => openTripEditor(x));
+    list.appendChild(row);
+  }
+}
+
+// Champ de recherche d'arrêt avec suggestions (éditeur de trajet)
+function setupStopPicker(input, results, onPick) {
+  const show = () => {
+    const query = normalize(input.value.trim());
+    results.innerHTML = "";
+    if (query.length < 2) return;
+    const matches = state.stops.filter((s) => normalize(s.name).includes(query))
+      .sort((x, y) => y.departures - x.departures).slice(0, 6);
+    for (const stop of matches) {
+      const li = document.createElement("li");
+      li.innerHTML = `${escapeHtml(stop.name)} <span class="city">· ${escapeHtml(stop.city)}</span>
+        <span class="badges">${stop.lines.map((id) => badgeHtml(state.routesById[id])).join("")}</span>`;
+      li.addEventListener("click", () => {
+        input.value = stop.name;
+        results.innerHTML = "";
+        onPick(stop);
+      });
+      results.appendChild(li);
+    }
+  };
+  input.addEventListener("input", () => { onPick(null); show(); });
+  input.addEventListener("focus", show);
+}
+
+const editor = { trip: null, stops: { a: null, b: null } };
+
+function openTripEditor(existing) {
+  editor.trip = existing;
+  const x = existing || { a: { name: "", stop: "", walk: 5 }, b: { name: "", stop: "", walk: 5 } };
+  for (const side of ["a", "b"]) {
+    const stop = stopById(x[side].stop) || null;
+    editor.stops[side] = stop;
+    $(`trip-${side}-name`).value = x[side].name;
+    $(`trip-${side}-stop`).value = stop ? stop.name : "";
+    $(`trip-${side}-walk`).value = x[side].walk;
+    $(`trip-${side}-results`).innerHTML = "";
+  }
+  $("trip-editor-title").textContent = existing ? "Modifier le trajet" : "Nouveau trajet";
+  $("btn-delete-trip").hidden = !existing;
+  $("trip-editor-error").textContent = "";
+  $("trip-editor").showModal();
+}
+
+function saveTripEditor() {
+  const places = {};
+  for (const side of ["a", "b"]) {
+    const name = $(`trip-${side}-name`).value.trim();
+    const stop = editor.stops[side];
+    if (!stop) {
+      $("trip-editor-error").textContent = "Choisis un arrêt dans la liste pour chaque lieu.";
+      return;
+    }
+    places[side] = cleanPlace({ name: name || stop.name, stop: stop.id, walk: $(`trip-${side}-walk`).value },
+      stop.name);
+  }
+  if (places.a.stop === places.b.stop) {
+    $("trip-editor-error").textContent = "Les deux arrêts doivent être différents.";
+    return;
+  }
+  if (editor.trip) Object.assign(editor.trip, places);
+  else {
+    const created = { id: `t${Date.now()}`, ...places };
+    trip.list.push(created);
+    trip.activeId = created.id;
+    trip.direction = "aller";
+    trip.directionByUser = false;
+  }
+  saveTrips();
+  $("trip-editor").close();
+  renderTripSettings();
+  renderTrip();
+}
+
+function deleteTrip() {
+  if (!editor.trip || !confirm(`Supprimer le trajet « ${editor.trip.a.name} ⇄ ${editor.trip.b.name} » ?`)) return;
+  trip.list = trip.list.filter((x) => x !== editor.trip);
+  saveTrips();
+  $("trip-editor").close();
+  renderTripSettings();
+  renderTrip();
 }
 
 function setupTrip() {
   renderTripSettings();
-  // Bouton ⇄ : inverse le sens (aller vers l'travail / retour à la maison)
+  // Bouton ⇄ : inverse le sens (A -> B / B -> A)
   $("btn-swap").addEventListener("click", () => {
     trip.direction = trip.direction === "aller" ? "retour" : "aller";
     trip.directionByUser = true;
     renderTrip();
   });
-  for (const [inputId, key] of [["set-walk-home", "walkHome"], ["set-walk-work", "walkWork"],
-    ["set-margin", "margin"]]) {
-    $(inputId).addEventListener("change", (e) => {
-      const value = Math.max(0, Math.min(60, parseInt(e.target.value, 10) || 0));
-      trip.settings[key] = value;
-      e.target.value = value;
-      saveSettings();
-      renderTrip();
-    });
+  $("set-margin").addEventListener("change", (e) => {
+    const value = Math.max(0, Math.min(60, parseInt(e.target.value, 10) || 0));
+    trip.settings.margin = value;
+    e.target.value = value;
+    saveSettings();
+    renderTrip();
+  });
+  for (const side of ["a", "b"]) {
+    setupStopPicker($(`trip-${side}-stop`), $(`trip-${side}-results`), (stop) => { editor.stops[side] = stop; });
   }
+  $("btn-new-trip").addEventListener("click", () => openTripEditor(null));
+  $("btn-add-trip").addEventListener("click", () => openTripEditor(null));
+  $("btn-edit-trip").addEventListener("click", () => openTripEditor(activeTrip()));
+  $("btn-save-trip").addEventListener("click", saveTripEditor);
+  $("btn-cancel-trip").addEventListener("click", () => $("trip-editor").close());
+  $("btn-delete-trip").addEventListener("click", deleteTrip);
   $("btn-trip-map").addEventListener("click", () => {
+    const current = activeTrip();
+    if (!current) return;
     showView("map");
-    const stop = state.stops.find((s) => s.id === (trip.direction === "aller" ? HOME_STOP : WORK_STOP));
-    openStop(stop);
+    openStop(stopById(trip.direction === "aller" ? current.a.stop : current.b.stop));
   });
   // Met à jour le compte à rebours toutes les 30 s
   setInterval(() => { if (state.view === "trip") renderTrip(); }, 30000);
 }
 
-// Choisit le sens du trajet selon la position : plus près de l'travail que de la maison -> retour.
-function autoTripDirection([lat, lon]) {
+// Choisit le sens du trajet selon la position : on part du lieu dont l'arrêt est le plus proche
+function autoTripDirection([lat, lon], render = true) {
+  trip.lastPosition = [lat, lon];
   if (trip.directionByUser) return;
-  const home = state.stops.find((s) => s.id === HOME_STOP);
-  const work = state.stops.find((s) => s.id === WORK_STOP);
-  if (!home || !work) return;
+  const current = activeTrip();
+  const a = current && stopById(current.a.stop);
+  const b = current && stopById(current.b.stop);
+  if (!a || !b) return;
   const distance = (s) => Math.hypot((s.lat - lat) * LAT_M, (s.lon - lon) * LON_M);
-  const direction = distance(work) < distance(home) ? "retour" : "aller";
-  trip.directionFromPosition = true;
+  const direction = distance(b) < distance(a) ? "retour" : "aller";
   if (direction !== trip.direction) {
     trip.direction = direction;
-    if (state.view === "trip") renderTrip();
+    if (render && state.view === "trip") renderTrip();
   }
 }

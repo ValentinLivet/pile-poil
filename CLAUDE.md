@@ -2,12 +2,14 @@
 
 ## Objectif
 Application mobile (PWA installable) de transport en commun pour le réseau Optymo (Belfort),
-qui remplace l'app officielle actuellement en panne. Usage principal : trajet Maison -> travail en ligne 3.
-Projet de quelques jours, usage personnel pour l'instant.
+qui remplace l'app officielle actuellement en panne. Usage principal du créateur : trajet Maison -> travail en ligne 3.
+Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfiguré pour un nouvel utilisateur
+(l'utilisateur aime tout pouvoir personnaliser). Partage prévu plus tard : amis, puis peut-être tout le monde.
 
 ## Utilisateur
 - Téléphone : Android (modèle non précisé), navigateur Chrome
-- Maison : arrêt "arrêt de la maison" (station parente 00000 ; quais 00000 et 00000)
+- Ses réglages à lui (pas dans le code ! seulement migrés sur son téléphone) :
+  Maison : arrêt "arrêt de la maison" (station parente 00000 ; quais 00000 et 00000)
 - Travail : arrêt "arrêt du travail" (station parente 00000 ; quais 00000 et 00000)
   ATTENTION : ne pas confondre avec "un autre arrêt" (00000), un autre arrêt
 - Ligne habituelle : 3 (Valdoie - Gare TGV / Châtenois). La ligne 2 passe aussi à arrêt de la maison.
@@ -30,7 +32,7 @@ Projet de quelques jours, usage personnel pour l'instant.
 - Code JS découpé par thème dans `docs/js/` (scripts classiques, variables globales partagées, chargés
   dans l'ordre par index.html) : 00-theme (dans le <head>), 01-base (état, carte, utilitaires dont escapeHtml),
   02-lines-stops, 03-stop-sheet, 04-traffic, 05-ui (thème, onglets, position), 06-buses (temps réel,
-  calage, mouvement), 07-sharing (vélos/autos), 08-predictions (prédit + fiabilité), 09-trip, 10-main (démarrage).
+  calage, mouvement), 07-sharing (vélos/autos), 08-predictions (prédit), 09-trip, 10-main (démarrage).
 - Sécurité : CSP dans index.html (liste blanche des domaines ; à compléter si on ajoute une source de données),
   aucun script en ligne ; tout texte venu de l'extérieur passe par escapeHtml avant d'aller dans du HTML ;
   build_gtfs.py nettoie les textes (<>"` remplacés) et valide les couleurs du GTFS (mis à jour sans relecture).
@@ -42,8 +44,11 @@ Projet de quelques jours, usage personnel pour l'instant.
   Surveillance : .github/workflows/check-collector.yml (chaque jour, scripts/check_collector.py) ouvre un ticket
   « Collecteur en panne » (fermé tout seul quand ça remarche) et, après 28 jours, « Assez de mesures pour l'analyse… ».
 - Service worker : précharge aussi les fichiers `?v=N` cités dans index.html et supprime leurs anciennes versions.
-- Écran trajet : sens choisi selon la position (arrêt le plus proche entre arrêt de la maison et travail), sinon selon
-  l'heure ; le bouton ⇄ a le dernier mot. Raccourci d'icône « Mon trajet » = `./?view=trip` (manifeste).
+- Trajets personnalisés (09-trip.js, localStorage "trips" = [{id, a:{name,stop,walk}, b:{...}}], "activeTrip",
+  marge commune dans "tripSettings".margin) : créés dans un éditeur (dialog #trip-editor, recherche d'arrêt).
+  Nouveau téléphone = aucun trajet (écran d'accueil « Créer un trajet »). Migration : un téléphone qui avait déjà
+  utilisé l'appli reçoit Maison(00000) ⇄ travail(00000) avec ses anciens temps de marche. Plusieurs trajets = onglets.
+  Sens : position (lieu dont l'arrêt est le plus proche), sinon l'heure ; le bouton ⇄ a le dernier mot. Raccourci d'icône « Mon trajet » = `./?view=trip` (manifeste).
 
 ## Commandes
 - Générer les données : `py -3.12 scripts/build_gtfs.py`
@@ -168,11 +173,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   le sens (avant/arrière) vient de rawHeading (déplacement réel, sinon course reconnue). Hors tracé : ancien calcul.
   Dès l'ouverture : sens déduit de la destination affichée (pathTowards : tracé dont le terminus est près
   d'un arrêt de ce nom), et horaires détaillés des lignes affichées chargés pour reconnaître les courses.
-- Fiabilité des prévisions (recordObservations, localStorage "predictionLog") : à chaque mise à jour, l'appli
-  note la prévision (horaire + retard actuel) des prochains arrêts de chaque bus suivi, par tranche de délai
-  (0-2, 2-5, 5-10, 10-20, 20-30 min), puis l'heure de passage réelle (interpolée entre 2 positions).
-  Erreur = prévu - réel. Correction (médiane) et précision (80e centile) appliquées dans predictionFor
-  dès 60 mesures sur 2 jours par tranche. Réglages : tableau, export (partage JSON), effacement.
+- Fiabilité des prévisions mesurée dans le téléphone : SUPPRIMÉE le 2026-12-12 (remplacée par le collecteur
+  Cloudflare ; l'ancienne clé localStorage "predictionLog" est effacée au démarrage).
 - Fiche arrêt glissable (téléphone, < 700 px) : zone #sheet-drag (poignée + en-tête, collante en haut),
   3 hauteurs small/half/full (30 % / 55 % / plein, setSheetSize), geste rapide = hauteur suivante,
   tout en bas = fermeture, toucher la poignée = moitié <-> plein écran.

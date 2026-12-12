@@ -40,7 +40,6 @@ function setupTheme() {
 function renderSettings() {
   renderTripSettings();
   $("set-motion").checked = motionEnabled;
-  renderReliability();
   applyTheme(); // met à jour le bouton actif
 }
 

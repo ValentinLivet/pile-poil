@@ -58,7 +58,8 @@ async function init() {
   setupCredits();
   setupTheme();
   $("set-motion").addEventListener("change", (e) => setMotionEnabled(e.target.checked));
-  setupReliability();
+  // Ancienne mesure de fiabilité dans le téléphone (remplacée par le collecteur Cloudflare) : on libère la place
+  try { localStorage.removeItem("predictionLog"); } catch { /* rien */ }
   setupSharing();
   setupTrip();
 

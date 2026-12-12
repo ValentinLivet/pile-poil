@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=34"></script>
+  <script src="js/00-theme.js?v=35"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -99,7 +99,33 @@
     <button id="btn-more" class="more" hidden>Voir plus</button>
   </section>
 
-  <!-- ===== Onglet Trajet : Maison <-> travail avec l'heure limite de départ ===== -->
+  <!-- Création / modification d'un trajet (deux lieux, chacun avec son arrêt et sa marche) -->
+  <dialog id="trip-editor" class="traffic-dialog trip-editor">
+    <div class="traffic-head">
+      <h2 id="trip-editor-title">Nouveau trajet</h2>
+      <button id="btn-cancel-trip" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <fieldset class="place">
+      <legend>Lieu 1</legend>
+      <input id="trip-a-name" type="text" maxlength="30" placeholder="Nom (ex. Maison)" autocomplete="off">
+      <input id="trip-a-stop" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
+      <ul id="trip-a-results" class="picker-results"></ul>
+      <label>Marche jusqu'à l'arrêt <input id="trip-a-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
+    </fieldset>
+    <fieldset class="place">
+      <legend>Lieu 2</legend>
+      <input id="trip-b-name" type="text" maxlength="30" placeholder="Nom (ex. Travail)" autocomplete="off">
+      <input id="trip-b-stop" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
+      <ul id="trip-b-results" class="picker-results"></ul>
+      <label>Marche jusqu'à l'arrêt <input id="trip-b-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
+    </fieldset>
+    <p id="trip-editor-error" class="editor-error"></p>
+    <div class="settings-actions editor-actions">
+      <button id="btn-delete-trip" class="settings-btn danger">Supprimer</button>
+      <button id="btn-save-trip" class="settings-btn">Enregistrer</button>
+    </div>
+  </dialog>
+
   <!-- Info trafic : liste des perturbations publiées par Optymo -->
   <dialog id="traffic-dialog" class="traffic-dialog">
     <div class="traffic-head">
@@ -111,15 +137,23 @@
       (mis à jour par Optymo, peut être incomplet).</p>
   </dialog>
 
+  <!-- ===== Onglet Trajet : trajets de l'utilisateur avec l'heure limite de départ ===== -->
   <section id="view-trip" class="view" hidden>
     <div class="hero">
       <div class="hero-top">
         <span id="trip-route" class="hero-route"></span>
+        <button id="btn-edit-trip" class="hero-btn round" aria-label="Modifier le trajet"><svg class="ico"><use href="#i-sliders"/></svg></button>
         <button id="btn-swap" class="hero-btn round" aria-label="Inverser le sens"><svg class="ico"><use href="#i-swap"/></svg></button>
       </div>
+      <div id="trip-tabs" class="trip-tabs" hidden></div>
       <div id="trip-main"></div>
+      <div id="trip-empty" class="trip-empty" hidden>
+        <p class="trip-empty-title">Ton heure de départ, pile à l'heure</p>
+        <p>Crée un trajet (par exemple Maison ⇄ Travail) : l'appli te dira quand partir pour ne pas rater ton bus.</p>
+        <button id="btn-new-trip" class="trip-empty-btn">Créer un trajet</button>
+      </div>
     </div>
-    <div class="view-body overlap">
+    <div id="trip-content" class="view-body overlap">
       <button id="trip-alert" class="traffic-banner card" hidden></button>
       <p id="gtfs-warning" class="hint gtfs-warning" hidden></p>
       <h3 class="section-title">Bus suivants</h3>
@@ -127,7 +161,7 @@
       <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
 
       <p class="hint"><span class="live ontime"></span>heure corrigée avec la position réelle du bus.
-        Temps de marche et marge : onglet Réglages.</p>
+        Trajets, temps de marche et marge : onglet Réglages.</p>
     </div>
   </section>
 
@@ -137,7 +171,7 @@
       <h2 class="hero-title">Arrêts et lignes</h2>
       <div class="search-box">
         <svg class="ico"><use href="#i-search"/></svg>
-        <input id="search" type="search" placeholder="arrêt de la maison, Gare, 3…" autocomplete="off">
+        <input id="search" type="search" placeholder="Nom d'arrêt ou numéro de ligne" autocomplete="off">
       </div>
     </div>
     <div class="view-body">
@@ -205,23 +239,16 @@
           <input id="set-motion" type="checkbox"></label>
       </div>
 
-      <h3 class="section-title">Mon trajet</h3>
+      <h3 class="section-title">Mes trajets</h3>
       <div class="card settings-list">
-        <label class="settings-row">Marche maison → arrêt de la maison
-          <span><input id="set-walk-home" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
-        <label class="settings-row">Marche travail → arrêt du travail
-          <span><input id="set-walk-work" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
+        <div id="trip-settings-list"></div>
         <label class="settings-row"><span>Marge de sécurité<small>Retirée de l'heure de départ conseillée</small></span>
           <span><input id="set-margin" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
       </div>
-
-      <h3 class="section-title">Fiabilité des prévisions</h3>
-      <div class="card settings-list" id="reliability"></div>
-      <p class="hint" id="reliability-count"></p>
       <div class="settings-actions">
-        <button id="btn-export-reliability" class="settings-btn">Exporter les mesures</button>
-        <button id="btn-reset-reliability" class="settings-btn">Effacer</button>
+        <button id="btn-add-trip" class="settings-btn">Ajouter un trajet</button>
       </div>
+
 
       <h3 class="section-title">Application</h3>
       <div class="card settings-list">
@@ -262,15 +289,15 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=34"></script>
-  <script src="js/02-lines-stops.js?v=34"></script>
-  <script src="js/03-stop-sheet.js?v=34"></script>
-  <script src="js/04-traffic.js?v=34"></script>
-  <script src="js/05-ui.js?v=34"></script>
-  <script src="js/06-buses.js?v=34"></script>
-  <script src="js/07-sharing.js?v=34"></script>
-  <script src="js/08-predictions.js?v=34"></script>
-  <script src="js/09-trip.js?v=34"></script>
-  <script src="js/10-main.js?v=34"></script>
+  <script src="js/01-base.js?v=35"></script>
+  <script src="js/02-lines-stops.js?v=35"></script>
+  <script src="js/03-stop-sheet.js?v=35"></script>
+  <script src="js/04-traffic.js?v=35"></script>
+  <script src="js/05-ui.js?v=35"></script>
+  <script src="js/06-buses.js?v=35"></script>
+  <script src="js/07-sharing.js?v=35"></script>
+  <script src="js/08-predictions.js?v=35"></script>
+  <script src="js/09-trip.js?v=35"></script>
+  <script src="js/10-main.js?v=35"></script>
 </body>
 </html>

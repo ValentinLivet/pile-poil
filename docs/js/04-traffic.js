@@ -37,14 +37,25 @@ async function refreshTraffic() {
   renderTraffic();
 }
 
-// Lignes de l'utilisateur : celles de son trajet et ses lignes favorites
-function myLineShorts() {
-  const ids = new Set(favorites.lines);
-  for (const stopId of [HOME_STOP, WORK_STOP]) {
-    const stop = state.stops.find((s) => s.id === stopId);
-    if (stop) stop.lines.forEach((id) => ids.add(id));
+// Numéros des lignes qui desservent les deux arrêts de trajets donnés
+function tripLineIds(trips) {
+  const ids = new Set();
+  for (const x of trips) {
+    for (const stopId of [x.a.stop, x.b.stop]) {
+      const stop = state.stops.find((s) => s.id === stopId);
+      if (stop) stop.lines.forEach((id) => ids.add(id));
+    }
   }
+  return ids;
+}
+
+function shortsOf(ids) {
   return new Set([...ids].map((id) => state.routesById[id]?.short).filter(Boolean));
+}
+
+// Lignes de l'utilisateur : celles de ses trajets et ses lignes favorites
+function myLineShorts() {
+  return shortsOf(new Set([...favorites.lines, ...tripLineIds(trip.list)]));
 }
 
 function alertsForShorts(shorts) {
@@ -72,12 +83,8 @@ function renderTraffic() {
   chip.classList.toggle("mine", mine.length > 0);
   chip.querySelector("span").textContent = traffic.alerts.length === 1 ? "1 info trafic" : `${traffic.alerts.length} infos trafic`;
   // Écran trajet : seulement les perturbations sur les lignes du trajet
-  const tripShorts = new Set();
-  for (const stopId of [HOME_STOP, WORK_STOP]) {
-    const stop = state.stops.find((s) => s.id === stopId);
-    if (stop) stop.lines.forEach((id) => tripShorts.add(state.routesById[id]?.short));
-  }
-  const tripAlerts = alertsForShorts(tripShorts);
+  const current = activeTrip();
+  const tripAlerts = current ? alertsForShorts(shortsOf(tripLineIds([current]))) : [];
   $("trip-alert").hidden = tripAlerts.length === 0;
   if (tripAlerts.length) $("trip-alert").innerHTML = bannerHtml(tripAlerts);
   renderSheetAlert();

@@ -137,12 +137,19 @@ function renderStopSearch() {
       .slice(0, 8);
   for (const stop of matches) {
     const li = document.createElement("li");
-    const star = isFavorite("stops", stop.id) ? `${starHtml()} ` : "";
-    li.innerHTML = `<div>${star}${stop.name} <span class="city">· ${stop.city}</span></div>
-      <div class="badges">${stop.lines.map((id) => badgeHtml(state.routesById[id])).join("")}</div>`;
-    li.addEventListener("click", () => {
+    const fav = isFavorite("stops", stop.id);
+    li.innerHTML = `<div class="stop-info"><div>${escapeHtml(stop.name)} <span class="city">· ${escapeHtml(stop.city)}</span></div>
+      <div class="badges">${stop.lines.map((id) => badgeHtml(state.routesById[id])).join("")}</div></div>
+      <button class="icon-btn star${fav ? " on" : ""}" aria-label="${fav ? "Retirer des" : "Ajouter aux"} arrêts favoris">${starHtml()}</button>`;
+    li.querySelector(".stop-info").addEventListener("click", () => {
       showView("map");
       openStop(stop);
+    });
+    // Étoile : ajoute ou retire l'arrêt des favoris sans quitter la recherche
+    li.querySelector(".star").addEventListener("click", () => {
+      toggleFavorite("stops", stop.id);
+      if (state.currentStop === stop) renderStopStar();
+      renderStopSearch();
     });
     results.appendChild(li);
   }

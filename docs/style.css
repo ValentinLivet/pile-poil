@@ -236,7 +236,6 @@ button { font: inherit; color: inherit; }
 /* ---- Arrêts et lignes ---- */
 .stop-results li { padding: 12px 0; cursor: pointer; }
 .stop-results .city { color: var(--muted); font-size: 13px; }
-.stop-results .ico { width: 14px; height: 14px; color: #E0A800; fill: currentColor; vertical-align: -2px; }
 .panel-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs button, .chips button {
@@ -413,8 +412,53 @@ button { font: inherit; color: inherit; }
 [data-theme="dark"] .brand-name span { color: var(--sand); }
 .brand small { color: var(--muted); }
 
-/* Réglages > Fiabilité des prévisions : boutons sous la liste */
+/* Boutons sous une carte de réglages */
 .settings-actions { display: flex; gap: 8px; margin: 0 4px 8px; }
+
+/* ===================== Trajets personnalisés ===================== */
+.trip-tabs { display: flex; gap: 6px; overflow-x: auto; margin-top: 10px; scrollbar-width: none; }
+.trip-tabs[hidden] { display: none; }
+.trip-tabs button {
+  flex: none; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: var(--brand-ink);
+  border-radius: 16px; padding: 5px 12px; font-size: 13px; cursor: pointer;
+}
+.trip-tabs button.active { background: var(--brand-ink); color: var(--brand); font-weight: 600; }
+.trip-empty { padding: 18px 0 6px; }
+.trip-empty[hidden], #trip-content[hidden] { display: none; }
+.trip-empty-title { font-size: 22px; font-weight: 700; margin: 0 0 8px; }
+.trip-empty p { line-height: 1.5; opacity: 0.92; }
+.trip-empty-btn {
+  margin-top: 6px; border: none; border-radius: 12px; padding: 10px 18px; font-weight: 700; font-size: 15px;
+  background: var(--sand); color: var(--sand-ink); cursor: pointer;
+}
+.trip-row { width: 100%; background: none; border: none; border-bottom: 1px solid var(--line); color: var(--fg);
+  font: inherit; text-align: left; cursor: pointer; }
+.trip-row-edit { color: var(--muted); font-size: 13px; }
+.trip-editor .place { border: 1px solid var(--line); border-radius: 12px; margin: 12px 0 0; padding: 8px 12px 12px; }
+.trip-editor legend { font-weight: 700; font-size: 13px; color: var(--muted); padding: 0 4px; }
+.trip-editor input[type="text"], .trip-editor input[type="search"] {
+  width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; font-size: 16px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--page); color: var(--fg);
+}
+.trip-editor label { display: block; margin-top: 10px; font-size: 14px; }
+.trip-editor input[type="number"] { width: 56px; padding: 6px; font-size: 16px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--page); color: var(--fg); }
+.picker-results { list-style: none; margin: 4px 0 0; padding: 0; }
+.picker-results li { padding: 8px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+.picker-results .city { color: var(--muted); font-size: 12px; }
+.picker-results .badges { display: inline-flex; gap: 3px; margin-left: 4px; vertical-align: middle; }
+.picker-results .badge { font-size: 11px; min-width: 18px; padding: 1px 4px; }
+.editor-error { color: #C0392B; font-size: 13px; min-height: 1em; margin: 10px 0 0; }
+.editor-actions { justify-content: flex-end; margin: 12px 0 0; }
+.settings-btn.danger { background: transparent; color: #C0392B; border: 1px solid currentColor; margin-right: auto; }
+
+/* Étoile des résultats de recherche d'arrêts */
+.stop-results li { display: flex; align-items: center; gap: 8px; }
+.stop-results .stop-info { flex: 1; min-width: 0; }
+.stop-results .star { flex: none; color: var(--muted); }
+.stop-results .star.on { color: #E0A800; }
+.stop-results .star .ico { width: 22px; height: 22px; vertical-align: 0; }
+.stop-results .star:not(.on) .ico { fill: none; }
 
 /* ===================== Info trafic ===================== */
 .map-chip.traffic { background: #FFF1D6; color: #7A4B00; }
