@@ -1,0 +1,7 @@
+{
+  "name": "pile-poil-collecteur",
+  "private": true,
+  "description": "Relève en continu la position des bus Optymo pour mesurer les retards habituels",
+  "scripts": { "deploy": "wrangler deploy", "logs": "wrangler tail" },
+  "devDependencies": { "wrangler": "^4" }
+}

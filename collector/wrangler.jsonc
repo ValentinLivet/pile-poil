@@ -1,0 +1,14 @@
+// Configuration Cloudflare du collecteur Pile Poil (déployé avec : npx wrangler deploy)
+{
+  "name": "pile-poil-collecteur",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Filet de sécurité : toutes les minutes, on vérifie que la boucle de relevés tourne bien
+  "triggers": { "crons": ["* * * * *"] },
+  "durable_objects": {
+    "bindings": [{ "name": "COLLECTOR", "class_name": "Collector" }]
+  },
+  // Offre gratuite : seuls les Durable Objects avec stockage SQLite sont autorisés
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Collector"] }],
+  "observability": { "enabled": true }
+}
