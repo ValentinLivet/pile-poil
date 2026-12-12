@@ -287,12 +287,41 @@ function renderReliability() {
       new Date(reliabilityLog[0].t).toLocaleDateString("fr-FR")}. Les mesures restent sur ce téléphone.`;
 }
 
+// Mesures au format CSV (ouvrable dans Excel) : une ligne par passage mesuré
+function reliabilityCsv() {
+  const rows = ["horodatage_ms;date;ligne_id;ligne;arret_id;tranche_min;erreur_s"];
+  for (const m of reliabilityLog) {
+    const route = state.routesById[m.r];
+    const low = m.b > 0 ? HORIZON_BUCKETS[m.b - 1] : 0;
+    rows.push([m.t, new Date(m.t).toLocaleString("fr-FR"), m.r, route ? route.short : "",
+      m.s, `${low}-${HORIZON_BUCKETS[m.b]}`, m.e].join(";"));
+  }
+  return rows.join("\n") + "\n";
+}
+
+// Envoie les mesures sous forme de FICHIER : sur Android, partager 5 000 mesures en texte brut
+// dépasse la taille permise par le système et échouait sans rien dire.
 async function exportReliability() {
-  const text = JSON.stringify(reliabilityLog);
-  try {
-    if (navigator.share) await navigator.share({ title: "Mesures Pile Poil", text });
-    else { await navigator.clipboard.writeText(text); alert("Mesures copiées dans le presse-papiers."); }
-  } catch { /* partage annulé */ }
+  if (!reliabilityLog.length) { alert("Aucune mesure pour l'instant."); return; }
+  const name = `mesures-pile-poil-${new Date().toISOString().slice(0, 10)}.csv`;
+  const file = new File([reliabilityCsv()], name, { type: "text/csv" });
+  // 1) Menu de partage du téléphone (Gmail, WhatsApp, Drive…)
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: "Mesures Pile Poil" });
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return; // l'utilisateur a fermé le menu de partage
+      console.warn("Partage impossible, téléchargement à la place", err);
+    }
+  }
+  // 2) Sinon : téléchargement du fichier (dossier Téléchargements)
+  const url = URL.createObjectURL(file);
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function setupReliability() {
