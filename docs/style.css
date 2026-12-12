@@ -621,3 +621,65 @@ button { font: inherit; color: inherit; }
 .plan-options select[hidden] { display: none; }
 .journey-gmaps { display: flex; align-items: center; gap: 5px; }
 .journey-gmaps .ico { width: 15px; height: 15px; color: #D93025; }
+
+/* ===================== Finitions : cohérence et animations ===================== */
+/* Couleurs d'accent cohérentes : sable = élément choisi, ardoise = action */
+.plan-modes button.on { background: var(--sand); color: var(--sand-ink); }
+.place-kinds button.on { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+[data-theme="dark"] .place-kinds button.on { border-color: var(--sand); background: var(--sand); color: var(--sand-ink); }
+.journey-gmaps .ico { color: #1E8E3E; }
+.editor-hint { margin: 10px 0 0; font-size: 12.5px; }
+.go-btn { display: flex; align-items: center; gap: 5px; border: none; border-radius: 16px; padding: 6px 12px; margin-right: 4px;
+  background: var(--brand); color: var(--brand-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.go-btn .ico { width: 16px; height: 16px; }
+[data-theme="dark"] .go-btn { background: var(--sand); color: var(--sand-ink); }
+
+/* Écran d'ouverture : le logo apparaît, l'aiguille fait un tour, puis tout s'efface (≈ 1,3 s) */
+.splash { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; background: var(--brand); pointer-events: none; animation: splash-out .35s ease-in 1s forwards; }
+.splash-logo { width: 104px; height: 104px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  animation: splash-pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.splash-ring { stroke-dasharray: 100; stroke-dashoffset: 100; animation: splash-draw .6s ease-out .15s forwards; }
+.splash-hand { transform-origin: 92px 64px; transform-box: view-box; animation: splash-turn .8s cubic-bezier(.5, 0, .2, 1) .25s both; }
+.splash-name { color: var(--sand); font-size: 22px; font-weight: 800; letter-spacing: .5px; opacity: 0;
+  animation: splash-text .4s ease-out .35s forwards; }
+@keyframes splash-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes splash-draw { to { stroke-dashoffset: 0; } }
+@keyframes splash-turn { from { transform: rotate(-360deg); } to { transform: rotate(0); } }
+@keyframes splash-text { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+
+/* Retour au toucher sur tout ce qui se touche */
+button, .map-chip, .plan-place, .journey-gmaps, .settings-row, .picker-results li {
+  transition: transform .12s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+:where(button, .map-chip, .plan-place, .journey-gmaps):active:not(:disabled) { transform: scale(.95); }
+.journey:active, .trip-row:active, .card-list > li:active { transform: scale(.985); }
+
+/* Écrans, fiche et fenêtres : apparition douce (rejouée à chaque ouverture) */
+.view:not([hidden]) { animation: view-in .22s ease-out; }
+.sheet:not([hidden]) { animation: sheet-in .28s cubic-bezier(.2, .9, .3, 1); }
+dialog[open] { animation: dialog-in .2s ease-out; }
+dialog[open]::backdrop { animation: fade-in .2s ease-out; }
+.map-alert:not([hidden]), .traffic-banner:not([hidden]) { animation: view-in .3s ease-out; }
+@keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-in { from { transform: translateY(40%); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* Onglets : la pastille de l'onglet actif glisse en place */
+.tabbar .ico { transition: background-color .25s ease, transform .25s ease; }
+.tabbar button.active .ico { animation: tab-pop .3s ease-out; }
+@keyframes tab-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* Résultats d'itinéraire : arrivée en cascade */
+.plan-results .journey { animation: view-in .25s ease-out both; }
+.plan-results .journey:nth-child(2) { animation-delay: .04s; }
+.plan-results .journey:nth-child(3) { animation-delay: .08s; }
+.plan-results .journey:nth-child(4) { animation-delay: .12s; }
+.plan-results .journey:nth-child(5) { animation-delay: .16s; }
+
+/* Respect du réglage « réduire les animations » du téléphone */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  .splash { display: none; }
+}

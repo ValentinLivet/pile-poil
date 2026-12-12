@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=49"></script>
+  <script src="js/00-theme.js?v=51"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,9 +25,21 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=28">
+  <link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
+  <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <svg class="splash-logo" viewBox="0 0 160 160">
+      <rect width="160" height="160" rx="34" fill="#2E4A62"/>
+      <rect class="splash-stem" x="44" y="28" width="20" height="104" rx="10" fill="#E8C77A"/>
+      <circle class="splash-ring" cx="92" cy="64" r="28" fill="none" stroke="#E8C77A" stroke-width="15" pathLength="100"/>
+      <g fill="#fff"><circle cx="92" cy="47" r="2.2"/><circle cx="109" cy="64" r="2.2"/><circle cx="92" cy="81" r="2.2"/><circle cx="75" cy="64" r="2.2"/></g>
+      <g class="splash-hand" stroke-linecap="round" stroke-width="5"><line x1="92" y1="64" x2="92" y2="48" stroke="#fff"/></g>
+      <circle cx="92" cy="64" r="4.5" fill="#fff"/>
+    </svg>
+    <div class="splash-name">Pile Poil</div>
+  </div>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
@@ -41,7 +53,7 @@
       <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
       <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9l3 8h-1M15 9l-1-3h-2.5"/></symbol>
-      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10.27 4.80 L10.64 1.89 L13.36 1.89 L13.73 4.80 L15.87 5.69 L18.19 3.89 L20.11 5.81 L18.31 8.13 L19.20 10.27 L22.11 10.64 L22.11 13.36 L19.20 13.73 L18.31 15.87 L20.11 18.19 L18.19 20.11 L15.87 18.31 L13.73 19.20 L13.36 22.11 L10.64 22.11 L10.27 19.20 L8.13 18.31 L5.81 20.11 L3.89 18.19 L5.69 15.87 L4.80 13.73 L1.89 13.36 L1.89 10.64 L4.80 10.27 L5.69 8.13 L3.89 5.81 L5.81 3.89 L8.13 5.69Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.37 10.16 L22.07 10.40 L22.07 13.60 L19.37 13.84 L18.51 15.91 L20.25 18.00 L18.00 20.25 L15.91 18.51 L13.84 19.37 L13.60 22.07 L10.40 22.07 L10.16 19.37 L8.09 18.51 L6.00 20.25 L3.75 18.00 L5.49 15.91 L4.63 13.84 L1.93 13.60 L1.93 10.40 L4.63 10.16 L5.49 8.09 L3.75 6.00 L6.00 3.75 L8.09 5.49 L10.16 4.63 L10.40 1.93 L13.60 1.93 L13.84 4.63 L15.91 5.49 L18.00 3.75 L20.25 6.00 L18.51 8.09Z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
       <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
       <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></symbol>
@@ -52,6 +64,7 @@
       <symbol id="i-home-outline" viewBox="0 0 24 24"><path d="M4 20V10l8-6 8 6v10z"/><path d="M9.5 20v-5h5v5"/></symbol>
       <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.2-6.5L15 17v4M8 12.5l1.5-4.5 3.5-1 2.5 3.5 2.5 1M12.2 14.5 11 8.5"/></symbol>
       <symbol id="i-bus" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="14" rx="3"/><path d="M5 11h14M8 17.5V20M16 17.5V20"/><circle cx="8.5" cy="14.3" r=".8"/><circle cx="15.5" cy="14.3" r=".8"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
       <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></symbol>
     </defs>
   </svg>
@@ -102,6 +115,7 @@
         <div id="sheet-lines" class="badges"></div>
       </div>
       <div class="sheet-actions">
+        <button id="btn-go-stop" class="go-btn" aria-label="Itinéraire vers cet arrêt"><svg class="ico"><use href="#i-route"/></svg>Y aller</button>
         <button id="btn-fav-stop" class="icon-btn star" aria-label="Ajouter aux favoris"></button>
         <button id="btn-close-sheet" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
       </div>
@@ -125,15 +139,16 @@
       <input id="trip-a-name" type="text" maxlength="30" placeholder="Nom (ex. Maison)" autocomplete="off">
       <input id="trip-a-stop" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-a-results" class="picker-results"></ul>
-      <label>Marche jusqu'à l'arrêt <input id="trip-a-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
+      <label>Temps pour rejoindre l'arrêt <input id="trip-a-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
     </fieldset>
     <fieldset class="place">
       <legend>Lieu 2</legend>
       <input id="trip-b-name" type="text" maxlength="30" placeholder="Nom (ex. Travail)" autocomplete="off">
       <input id="trip-b-stop" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-b-results" class="picker-results"></ul>
-      <label>Marche jusqu'à l'arrêt <input id="trip-b-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
+      <label>Temps pour rejoindre l'arrêt <input id="trip-b-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
     </fieldset>
+    <p class="hint editor-hint">Temps pour rejoindre l'arrêt = marche + ta marge de sécurité (le bus peut passer 1 à 2 min en avance).</p>
     <p id="trip-editor-error" class="editor-error"></p>
     <div class="settings-actions editor-actions">
       <button id="btn-delete-trip" class="settings-btn danger">Supprimer</button>
@@ -187,8 +202,8 @@
     <div class="hero">
       <div class="hero-top">
         <span id="trip-route" class="hero-route"></span>
-        <button id="btn-edit-trip" class="hero-btn round" aria-label="Modifier le trajet"><svg class="ico"><use href="#i-sliders"/></svg></button>
-        <button id="btn-swap" class="hero-btn round" aria-label="Inverser le sens"><svg class="ico"><use href="#i-swap"/></svg></button>
+        <button id="btn-edit-trip" class="hero-btn round" aria-label="Modifier le trajet" title="Modifier le trajet"><svg class="ico"><use href="#i-edit"/></svg></button>
+        <button id="btn-swap" class="hero-btn round" aria-label="Inverser le sens" title="Inverser le sens"><svg class="ico"><use href="#i-swap"/></svg></button>
       </div>
       <div id="trip-tabs" class="trip-tabs" hidden></div>
       <div id="trip-main"></div>
@@ -335,8 +350,6 @@
       <h3 class="section-title">Mes trajets</h3>
       <div class="card settings-list">
         <div id="trip-settings-list"></div>
-        <label class="settings-row"><span>Marge de sécurité<small>Retirée de l'heure de départ conseillée</small></span>
-          <span><input id="set-margin" type="number" min="0" max="60" inputmode="numeric"> min</span></label>
       </div>
       <div class="settings-actions">
         <button id="btn-add-trip" class="settings-btn">Ajouter un trajet</button>
@@ -382,16 +395,16 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=49"></script>
-  <script src="js/02-lines-stops.js?v=49"></script>
-  <script src="js/03-stop-sheet.js?v=49"></script>
-  <script src="js/04-traffic.js?v=49"></script>
-  <script src="js/05-ui.js?v=49"></script>
-  <script src="js/06-buses.js?v=49"></script>
-  <script src="js/07-sharing.js?v=49"></script>
-  <script src="js/08-predictions.js?v=49"></script>
-  <script src="js/09-trip.js?v=49"></script>
-  <script src="js/09b-planner.js?v=49"></script>
-  <script src="js/10-main.js?v=49"></script>
+  <script src="js/01-base.js?v=51"></script>
+  <script src="js/02-lines-stops.js?v=51"></script>
+  <script src="js/03-stop-sheet.js?v=51"></script>
+  <script src="js/04-traffic.js?v=51"></script>
+  <script src="js/05-ui.js?v=51"></script>
+  <script src="js/06-buses.js?v=51"></script>
+  <script src="js/07-sharing.js?v=51"></script>
+  <script src="js/08-predictions.js?v=51"></script>
+  <script src="js/09-trip.js?v=51"></script>
+  <script src="js/09b-planner.js?v=51"></script>
+  <script src="js/10-main.js?v=51"></script>
 </body>
 </html>

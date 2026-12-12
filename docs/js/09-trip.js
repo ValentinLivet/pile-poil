@@ -9,7 +9,7 @@
 // L'écran montre A -> B ou B -> A (bouton ⇄, sinon selon la position ou l'heure).
 
 const TRIP_SHOWN = 6;      // nombre de bus listés
-const DEFAULT_SETTINGS = { margin: 2 }; // marge de sécurité (min), commune à tous les trajets
+const DEFAULT_SETTINGS = { margin: 0 }; // ancienne marge de sécurité : désormais incluse dans le temps de marche
 
 function readStorage(key, fallback) {
   try {
@@ -59,6 +59,21 @@ function loadTrips() {
     .map((x) => ({ id: x.id, a: cleanPlace(x.a, "Départ"), b: cleanPlace(x.b, "Arrivée") }));
 }
 
+// 2026-12-13 : la marge de sécurité séparée disparaît. Pour ne rien changer aux heures conseillées,
+// on l'ajoute une fois au temps pour rejoindre l'arrêt de chaque trajet existant.
+function foldMargin(list) {
+  if (readStorage("marginFolded", false)) return list;
+  const saved = readStorage("tripSettings", {});
+  const margin = Number.isFinite(saved.margin) ? saved.margin : 2; // 2 = ancienne valeur par défaut
+  if (margin > 0) {
+    for (const x of list) for (const side of ["a", "b"]) x[side].walk = Math.min(60, x[side].walk + margin);
+    writeStorage("trips", list);
+  }
+  writeStorage("tripSettings", { ...saved, margin: 0 });
+  writeStorage("marginFolded", true);
+  return list;
+}
+
 function saveTrips() {
   writeStorage("trips", trip.list);
   writeStorage("activeTrip", trip.activeId);
@@ -66,7 +81,7 @@ function saveTrips() {
 
 const trip = {
   settings: loadSettings(),
-  list: loadTrips(),
+  list: foldMargin(loadTrips()),
   activeId: readStorage("activeTrip", null),
   // Sens : "aller" = A -> B. Par défaut le matin A -> B, l'après-midi B -> A ;
   // dès que la position est connue, autoTripDirection part du lieu le plus proche.
@@ -196,10 +211,10 @@ async function renderTrip() {
     return;
   }
 
-  // Heure limite pour partir = départ du bus - temps de marche - marge
+  // Heure limite pour partir = départ du bus - temps pour rejoindre l'arrêt (marge comprise)
   const withLeave = trips.map((t) => ({
     ...t,
-    leave: new Date(t.departure - (walk + trip.settings.margin) * 60000),
+    leave: new Date(t.departure - walk * 60000),
   }));
   // Le prochain bus qu'on peut encore attraper en partant maintenant
   const catchable = withLeave.filter((t) => t.leave >= now - 30000);
@@ -347,7 +362,6 @@ function renderFavorites() {
 // ---------- Réglages des trajets ----------
 
 function renderTripSettings() {
-  $("set-margin").value = trip.settings.margin;
   const list = $("trip-settings-list");
   list.innerHTML = "";
   if (!trip.list.length) {
@@ -358,7 +372,7 @@ function renderTripSettings() {
     row.className = "settings-row trip-row";
     const stopName = (id) => escapeHtml(stopById(id)?.name || "arrêt ?");
     row.innerHTML = `<span>${escapeHtml(x.a.name)} ⇄ ${escapeHtml(x.b.name)}
-      <small>${stopName(x.a.stop)} ⇄ ${stopName(x.b.stop)} · marche ${x.a.walk} / ${x.b.walk} min</small></span>
+      <small>${stopName(x.a.stop)} ⇄ ${stopName(x.b.stop)} · arrêt à ${x.a.walk} / ${x.b.walk} min</small></span>
       <span class="trip-row-edit">Modifier</span>`;
     row.addEventListener("click", () => openTripEditor(x));
     list.appendChild(row);
@@ -453,13 +467,6 @@ function setupTrip() {
   $("btn-swap").addEventListener("click", () => {
     trip.direction = trip.direction === "aller" ? "retour" : "aller";
     trip.directionByUser = true;
-    renderTrip();
-  });
-  $("set-margin").addEventListener("change", (e) => {
-    const value = Math.max(0, Math.min(60, parseInt(e.target.value, 10) || 0));
-    trip.settings.margin = value;
-    e.target.value = value;
-    saveSettings();
     renderTrip();
   });
   for (const side of ["a", "b"]) {

@@ -1129,6 +1129,13 @@ function setupPlanner() {
   $("btn-delete-place").addEventListener("click", deletePlace);
   $("btn-cancel-place").addEventListener("click", () => $("place-editor").close());
   $("btn-add-place").addEventListener("click", () => openPlaceEditor(null, {}));
+  // Fiche d'un arrêt : « Y aller » = itinéraire depuis ma position jusqu'à cet arrêt
+  $("btn-go-stop").addEventListener("click", () => {
+    const stop = state.currentStop;
+    if (!stop) return;
+    closeSheet();
+    openPlanner({ name: stop.name, lat: stop.lat, lon: stop.lon });
+  });
   renderPlaceChips();
   renderPlaceSettings();
   $("chip-plan").addEventListener("click", () => openPlanner());

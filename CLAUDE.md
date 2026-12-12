@@ -209,3 +209,11 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   à sa vitesse mesurée (4 m/s par défaut), retard des données (POSITION_LAG) compensé, plafonné au prochain
   arrêt de sa course (150 m sinon) et à 60 s d'estimation ; jamais de marche arrière sauf écart > 250 m ;
   rattrapage accéléré (écart/3 par seconde) si le vrai bus est devant. Seulement sur l'onglet Carte, appli visible.
+
+## Finitions (2026-12-13)
+- Marge de sécurité séparée supprimée : incluse dans le « temps pour rejoindre l'arrêt » de chaque trajet
+  (migration foldMargin, une fois, flag localStorage "marginFolded").
+- Écran d'ouverture #splash : animation CSS pure (~1,3 s, disparaît même sans JS), désactivée si
+  prefers-reduced-motion. Animations : apparition des écrans/fiche/fenêtres, appui sur les boutons, onglet actif,
+  résultats d'itinéraire en cascade. Couleurs : sable = élément choisi, ardoise = action, bleu = tracé.
+- Fiche arrêt : bouton « Y aller » (itinéraire depuis ma position).
