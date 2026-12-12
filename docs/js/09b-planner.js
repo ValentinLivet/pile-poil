@@ -165,7 +165,6 @@ function savePlaceEditor() {
   for (const side of ["from", "to"]) {
     if (planner[side] && !planner[side].current && placeAt(planner[side]) === entry) $(`plan-${side}`).value = placeTitle(entry);
   }
-  updateSaveButton();
 }
 
 function deletePlace() {
@@ -173,7 +172,6 @@ function deletePlace() {
   places = places.filter((x) => x.id !== placeEditor.place.id);
   savePlaces();
   $("place-editor").close();
-  updateSaveButton();
 }
 
 // ---------- Recherche d'un lieu : ma position, lieux enregistrés, arrêts, lieux, adresses ----------
@@ -287,14 +285,7 @@ function setPlannerPlace(side, place) {
   planner[side] = place;
   $(`plan-${side}`).value = place.current ? "Ma position" : (placeAt(place) ? placeTitle(placeAt(place)) : place.name);
   $(`plan-${side}-results`).innerHTML = "";
-  updateSaveButton();
   runPlanner();
-}
-
-// Bouton « Enregistrer » : propose d'enregistrer l'arrivée si ce n'est pas déjà un lieu enregistré
-function updateSaveButton() {
-  const to = planner.to;
-  $("plan-save-to").hidden = !to || to.current || !!placeAt(to);
 }
 
 function setupPlaceField(side) {
@@ -899,19 +890,19 @@ function journeyHtml(j, index, now) {
   const modes = j.legs.filter((l) => l.type !== "walk").map((l) =>
     l.type === "bus" ? badgeHtml(state.routesById[l.routeId]) : `<span class="mode-pill">${l.type === "bike" ? BIKE_SVG : CAR_SVG}</span>`).join("›");
   const title = j.mode === "bus" ? (j.transfers ? `${j.transfers} correspondance${j.transfers > 1 ? "s" : ""}` : "Direct") : MODE_LABELS[j.mode];
-  const showLeave = j.mode === "bus" && leaveIn >= 0;
+  const showLeave = j.mode === "bus" && leaveIn >= 0 && leaveIn < 12 * 60; // pas de « partir dans 32 h »
   return `<li class="journey" data-index="${index}">
     <div class="journey-head">
       <span class="journey-modes">${modes || "🚶"}</span>
       <span class="journey-duration">${duration} min <small>${distance}</small></span>
     </div>
-    <div class="journey-times"><b>${formatTime(j.leave)} → ${formatTime(j.arrival)}</b> · ${title}
+    <div class="journey-times"><b>${dayLabel(j.leave) ? `${dayLabel(j.leave)} ` : ""}${formatTime(j.leave)} → ${formatTime(j.arrival)}</b> · ${title}
       ${showLeave ? ` · partir ${countdown(leaveIn)}` : ""}
       ${j.cost !== undefined ? ` · ≈ ${euros(j.cost)}` : ""}</div>
     <ul class="legs">${j.legs.filter((l) => l.minutes !== 0 || l.type !== "walk").map(legHtml).join("")}</ul>
     <div class="journey-actions">
       <span class="journey-hint"><svg class="ico"><use href="#i-map"/></svg>Voir sur la carte</span>
-      <a class="journey-gmaps" href="${googleMapsUrl(j)}" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
+      <a class="journey-gmaps" href="${googleMapsUrl(j)}" target="_blank" rel="noopener"><svg class="ico"><use href="#i-pin"/></svg>Google Maps</a>
     </div>
   </li>`;
 }
@@ -969,10 +960,31 @@ function planWhen() {
   const value = $("plan-when").value === "at" ? $("plan-time").value : ""; // "HH:MM", ou "" = maintenant
   if (!value) return now;
   const [h, m] = value.split(":").map(Number);
-  const when = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
-  // Une heure déjà passée de plus de 30 min = demain
-  if (when < now - 30 * 60000) when.setDate(when.getDate() + 1);
-  return when;
+  const day = Number($("plan-day").value) || 0; // 0 = aujourd'hui, 1 = demain…
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, h, m);
+}
+
+// Liste des jours : Aujourd'hui, Demain, puis les 5 jours suivants (« lun. 14 déc. »)
+function fillPlanDays() {
+  const select = $("plan-day");
+  const now = new Date();
+  select.innerHTML = "";
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const label = i === 0 ? "Aujourd'hui" : i === 1 ? "Demain"
+      : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+    select.add(new Option(label, String(i)));
+  }
+}
+
+// « Demain », « lun. 14 déc. », ou rien si c'est aujourd'hui
+function dayLabel(date) {
+  const now = new Date();
+  const days = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate())
+    - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  if (days === 0) return "";
+  if (days === 1) return "Demain";
+  return date.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 }
 
 let plannerRun = 0;
@@ -1027,6 +1039,7 @@ async function runPlanner() {
   const results = planner.results;
   const render = () => {
     if (planner.results !== results) return; // une autre recherche a été lancée entre-temps
+    sortJourneys(results);
     const now = new Date();
     out.innerHTML = results.map((j, i) => journeyHtml(j, i, now)).join("");
     // Toute la carte du trajet est cliquable (sauf le lien Google Maps, qui garde son rôle)
@@ -1057,6 +1070,14 @@ function renderModeTabs() {
 }
 
 // Ouvre l'écran : départ = ma position par défaut (comme dans une appli de cartes)
+// Ordre d'affichage : le trajet le plus court d'abord, en avantageant le bus, puis la marche, le vélo, la voiture
+// (ex. un bus de 20 min passe avant une voiture de 12 min, mais pas avant une voiture de 5 min)
+const MODE_BONUS = { bus: 0, walk: 3, bike: 6, ownbike: 6, car: 10, owncar: 10 };
+function sortJourneys(list) {
+  const score = (j) => (j.arrival - j.leave) / 60000 + (MODE_BONUS[j.mode] ?? 10);
+  list.sort((a, b) => score(a) - score(b) || a.leave - b.leave);
+}
+
 function openPlanner(to = null) {
   showView("plan");
   renderPlaceChips();
@@ -1071,13 +1092,15 @@ function setupPlanner() {
   $("plan-swap").addEventListener("click", () => {
     [planner.from, planner.to] = [planner.to, planner.from];
     [$("plan-from").value, $("plan-to").value] = [$("plan-to").value, $("plan-from").value];
-    updateSaveButton();
     runPlanner();
   });
   $("plan-time").addEventListener("change", runPlanner);
+  $("plan-day").addEventListener("change", runPlanner);
   $("plan-when").addEventListener("change", () => {
     const at = $("plan-when").value === "at";
+    if (at) fillPlanDays(); // les dates bougent d'un jour à l'autre
     $("plan-time").hidden = !at;
+    $("plan-day").hidden = !at;
     if (at && !$("plan-time").value) {
       const now = new Date();
       $("plan-time").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -1093,7 +1116,6 @@ function setupPlanner() {
     });
   }
   renderModeTabs();
-  $("plan-save-to").addEventListener("click", () => openPlaceEditor(null, { point: planner.to }));
   // Éditeur de lieu
   attachPlaceSearch($("place-search"), $("place-search-results"), (place) => {
     placeEditor.point = place.current ? null : place;

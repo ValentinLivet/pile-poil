@@ -618,3 +618,6 @@ button { font: inherit; color: inherit; }
 .journey-hint { display: flex; align-items: center; gap: 5px; color: #1A6FE0; font-size: 13px; font-weight: 600; }
 .journey-hint .ico { width: 16px; height: 16px; }
 .journey-actions { justify-content: space-between; align-items: center; }
+.plan-options select[hidden] { display: none; }
+.journey-gmaps { display: flex; align-items: center; gap: 5px; }
+.journey-gmaps .ico { width: 15px; height: 15px; color: #D93025; }

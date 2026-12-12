@@ -185,13 +185,14 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   durées, coûts et tracés recalculés ; bus tracés le long de la ligne (busShape). Bouton « Ouvrir dans Google Maps »
   (lien maps/dir/?api=1, sans clé). L'API Google Directions est payante (clé + facturation) : non utilisée.
 - Itinéraire façon appli de cartes : départ = « Ma position » par défaut (relue à chaque recherche), recherche
-  automatique dès que départ + arrivée sont choisis. « Partir maintenant » par défaut (select #plan-when). Cartes de
+  automatique dès que départ + arrivée sont choisis. « Partir maintenant » par défaut (select #plan-when ; « Partir à… » = jour #plan-day sur 7 jours + heure).
+  Tri : durée + petit bonus par mode (MODE_BONUS : bus 0, marche 3, vélo 6, voiture 10 min). Cartes de
   résultats entièrement cliquables. Suggestions : ma position (départ seulement), lieux enregistrés, arrêts, lieux
   OpenStreetMap (Photon photon.komoot.io, dans la CSP), adresses BAN. Onglets de mode (Tous / bus / vélo / voiture /
   à pied, mémorisé dans localStorage "planMode") ; vélo = Vélo Optymo + Mon vélo, voiture = Autopartage + Ma voiture.
   Tracé bleu (ROUTE_BLUE), durée + distance par trajet et par tronçon, résumé dans la pastille de la carte.
 - Lieux enregistrés : localStorage "places" = [{id, kind: home|work|other, label, name, lat, lon}] (un seul home et
-  un seul work), pastilles sous les champs, bouton « Enregistrer l'arrivée », éditeur #place-editor, Réglages > Mes lieux.
+  un seul work), pastilles sous les champs, éditeur #place-editor, Réglages > Mes lieux.
 - Info trafic de MES lignes (favorites + lignes des trajets) : bandeau orange sur la carte (#map-alert, masquable,
   clés masquées dans localStorage "dismissedAlerts"), bandeau en tête de Favoris, pastille sur l'onglet Favoris,
   triangle sur les lignes favorites perturbées, étiquette « Tes lignes » dans la liste.
