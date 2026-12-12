@@ -1,0 +1,72 @@
+# Tâche automatique (gratuite, sur les serveurs de GitHub) : chaque jour, vérifie que le collecteur
+# Cloudflare relève bien les bus. Prévient par un ticket GitHub (notification + e-mail) :
+#  - "Collecteur en panne" si plus aucun relevé (ticket fermé automatiquement quand ça remarche) ;
+#  - "Assez de mesures pour l'analyse" une seule fois, après 4 semaines de collecte.
+# Lancement manuel possible : onglet Actions > "Vérification du collecteur" > Run workflow.
+name: Vérification du collecteur
+
+on:
+  schedule:
+    - cron: "43 6 * * *"   # tous les jours à 6 h 43 UTC (7 h 43 ou 8 h 43 à Belfort)
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Interroger le collecteur
+        id: check
+        run: python scripts/check_collector.py
+
+      - name: Prévenir ou clore les tickets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEALTHY: ${{ steps.check.outputs.healthy }}
+          READY: ${{ steps.check.outputs.ready }}
+          PROBLEM: ${{ steps.check.outputs.problem }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          STATUS_URL="https://pile-poil-collecteur.pile-poil-collecteur.workers.dev/status"
+          DOWN_TITLE="Collecteur en panne"
+          READY_TITLE="Assez de mesures pour l'analyse des retards"
+          # Numéro du ticket ouvert "en panne", s'il y en a un
+          down=$(gh issue list --state open --search "in:title \"$DOWN_TITLE\"" --json number,title \
+                 --jq ".[] | select(.title == \"$DOWN_TITLE\") | .number" | head -1)
+          if [ "$HEALTHY" != "true" ]; then
+            if [ -z "$down" ]; then
+              gh issue create --title "$DOWN_TITLE" --body "La vérification quotidienne a trouvé un problème :
+
+          > $PROBLEM
+
+          $SUMMARY
+
+          État en direct : $STATUS_URL
+          Demande à Claude de regarder (causes possibles : API Optymo modifiée ou bloquée, limite gratuite Cloudflare dépassée).
+          Ce ticket se fermera tout seul quand la collecte remarchera."
+            else
+              echo "Panne déjà signalée (ticket #$down)."
+            fi
+          elif [ -n "$down" ]; then
+            gh issue close "$down" --comment "La collecte remarche : $SUMMARY"
+          fi
+          if [ "$READY" = "true" ]; then
+            done_before=$(gh issue list --state all --search "in:title \"$READY_TITLE\"" --json title \
+                          --jq "[.[] | select(.title == \"$READY_TITLE\")] | length")
+            if [ "$done_before" = "0" ]; then
+              gh issue create --title "$READY_TITLE" --body "4 semaines de relevés sont disponibles : $SUMMARY
+
+          Prochaine étape : demande à Claude d'analyser les retards habituels (par ligne, tranche horaire et type de jour)
+          et de les intégrer à l'appli et à l'heure limite pour partir."
+            fi
+          fi
+          echo "### $([ "$HEALTHY" = "true" ] && echo "✅ Collecte OK" || echo "❌ $PROBLEM")" >> "$GITHUB_STEP_SUMMARY"
+          echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
