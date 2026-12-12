@@ -90,9 +90,27 @@ async function init() {
   });
   $("btn-locate").addEventListener("click", () => locateUser());
   $("search").addEventListener("input", renderStopSearch);
-  $("sort").addEventListener("change", (e) => {
-    state.sort = e.target.value;
+  // Tri des lignes : un appui bascule entre numéro (1-9) et nom (A-Z)
+  $("sort").addEventListener("click", () => {
+    state.sort = state.sort === "name" ? "number" : "name";
+    $("sort").querySelector("span").textContent = state.sort === "name" ? "A-Z" : "1-9";
+    $("sort").setAttribute("aria-label", state.sort === "name" ? "Trier les lignes par numéro" : "Trier les lignes par nom");
     renderLineList();
+  });
+  // Partager l'application : menu de partage du téléphone, sinon copie du lien
+  $("btn-share-app").addEventListener("click", async () => {
+    const url = "https://valentinlivet.github.io/bus-belfort/";
+    const data = { title: "Pile Poil", text: "Pile Poil : les bus Optymo de Belfort en temps réel, et l'heure pour partir pile à l'heure.", url };
+    if (navigator.share) {
+      try { await navigator.share(data); } catch { /* partage annulé */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      alert("Lien copié ! Colle-le dans un message pour partager l'appli.");
+    } catch {
+      prompt("Copie ce lien pour partager l'appli :", url);
+    }
   });
   for (const tab of document.querySelectorAll("#category-tabs button")) {
     tab.addEventListener("click", () => {

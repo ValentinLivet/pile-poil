@@ -213,7 +213,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 ## Finitions (2026-12-13)
 - Marge de sécurité séparée supprimée : incluse dans le « temps pour rejoindre l'arrêt » de chaque trajet
   (migration foldMargin, une fois, flag localStorage "marginFolded").
-- Écran d'ouverture #splash : animation CSS pure (~1,3 s, disparaît même sans JS), désactivée si
+- Écran d'ouverture #splash : les deux aiguilles du logo font un tour, décalées, et finissent en haut ensemble ; CSS pure (~1,6 s, disparaît même sans JS), désactivée si
   prefers-reduced-motion. Animations : apparition des écrans/fiche/fenêtres, appui sur les boutons, onglet actif,
   résultats d'itinéraire en cascade. Couleurs : sable = élément choisi, ardoise = action, bleu = tracé.
 - Fiche arrêt : bouton « Y aller » (itinéraire depuis ma position).
@@ -222,3 +222,4 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   Nouveau trajet pré-rempli Maison ⇄ Travail si les deux existent. Code dans 09b-planner.js (prefillTripFromPlaces).
 - Bus de l'écran Trajet cliquables (fiche de l'arrêt de départ, filtrée sur la ligne). Interrupteurs (input.switch)
   pour les lignes et le réglage « Bus en mouvement ». Thème : pastille qui glisse (CSS :has).
+- Réglages : bouton « Partager l'application » (navigator.share, sinon copie du lien). Tri des lignes : bouton bascule 1-9 / A-Z.

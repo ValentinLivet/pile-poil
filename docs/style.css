@@ -383,7 +383,7 @@ button { font: inherit; color: inherit; }
   width: 60px; font-size: 16px; padding: 5px 6px; text-align: center;
   border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--fg);
 }
-.settings-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--brand); flex: none; }
+.settings-row input[type="checkbox"]:not(.switch) { width: 22px; height: 22px; accent-color: var(--brand); flex: none; }
 [data-theme="dark"] .settings-row input[type="checkbox"] { accent-color: var(--sand); }
 /* Sélecteur à 3 boutons (Automatique / Clair / Sombre) */
 .segmented { display: flex; background: var(--page); border-radius: 12px; padding: 3px; gap: 3px; width: 100%; }
@@ -636,11 +636,13 @@ button { font: inherit; color: inherit; }
 
 /* Écran d'ouverture : le logo apparaît, l'aiguille fait un tour, puis tout s'efface (≈ 1,3 s) */
 .splash { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 14px; background: var(--brand); pointer-events: none; animation: splash-out .35s ease-in 1s forwards; }
+  gap: 14px; background: var(--brand); pointer-events: none; animation: splash-out .35s ease-in 1.3s forwards; }
 .splash-logo { width: 104px; height: 104px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
   animation: splash-pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
-.splash-ring { stroke-dasharray: 100; stroke-dashoffset: 100; animation: splash-draw .6s ease-out .15s forwards; }
-.splash-hand { transform-origin: 92px 64px; transform-box: view-box; animation: splash-turn .8s cubic-bezier(.5, 0, .2, 1) .25s both; }
+/* Les deux aiguilles font un tour, décalées, et se retrouvent en haut en même temps */
+.splash-hand { transform-origin: 92px 64px; transform-box: view-box; animation: splash-turn cubic-bezier(.45, 0, .2, 1) both; }
+.splash-hand.long { animation-duration: 1s; animation-delay: .2s; }
+.splash-hand.short { animation-duration: .75s; animation-delay: .45s; }
 .splash-name { color: var(--sand); font-size: 22px; font-weight: 800; letter-spacing: .5px; opacity: 0;
   animation: splash-text .4s ease-out .35s forwards; }
 @keyframes splash-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -716,3 +718,26 @@ input.switch:checked::after { transform: translateX(16px); }
 .trip-list li { cursor: pointer; }
 .walk-ico { width: 18px; height: 18px; color: #1A6FE0; }
 .journey-modes .mode-pill .walk-ico { width: 18px; height: 18px; }
+
+/* Interrupteur éteint : fond bien visible sur les cartes blanches */
+input.switch { background: #C3CBD5; }
+[data-theme="dark"] input.switch { background: #3A4452; }
+input.switch:checked { background: var(--brand); }
+[data-theme="dark"] input.switch:checked { background: var(--sand); }
+
+/* Catégories de lignes sur une seule ligne + bouton de tri compact */
+.panel-tools .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.panel-tools .tabs::-webkit-scrollbar { display: none; }
+.panel-tools .tabs button { flex: none; }
+.sort-btn { flex: none; display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--card);
+  color: var(--fg); border-radius: 16px; padding: 6px 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.sort-btn .ico { width: 16px; height: 16px; }
+
+/* Partager l'application */
+.share-app { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 4px; padding: 12px 14px; border: none;
+  border-radius: var(--radius); background: var(--card); color: var(--fg); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: var(--shadow); }
+.share-app .ico { width: 22px; height: 22px; color: var(--brand); flex: none; }
+[data-theme="dark"] .share-app .ico { color: var(--sand); }
+.share-app span { font-weight: 700; font-size: 15px; }
+.share-app small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
