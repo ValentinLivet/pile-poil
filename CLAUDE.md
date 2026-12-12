@@ -179,7 +179,10 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   direct ou 1 correspondance (≤ 250 m à pied, 2 à 30 min d'attente), arrêts à ≤ 900 m, fenêtre 2 h ; par voyage
   on garde la montée qui fait partir le plus tard ; filtre de dominance. Vélo : station la plus proche avec vélo
   / avec place (dispo actuelle), 17 km/h. Voiture : station d'autopartage la plus proche, estimation aller-retour.
-  Marche si ≤ 45 min. Durées vélo/voiture = estimations (vol d'oiseau × détour).
+  Marche si ≤ 45 min. Affichage immédiat avec estimations à vol d'oiseau, puis affiné avec les vrais chemins
+  par les rues (OSRM gratuit FOSSGIS routing.openstreetmap.de, profils routed-foot/bike/car, dans la CSP) :
+  durées, coûts et tracés recalculés ; bus tracés le long de la ligne (busShape). Bouton « Ouvrir dans Google Maps »
+  (lien maps/dir/?api=1, sans clé). L'API Google Directions est payante (clé + facturation) : non utilisée.
 - Info trafic de MES lignes (favorites + lignes des trajets) : bandeau orange sur la carte (#map-alert, masquable,
   clés masquées dans localStorage "dismissedAlerts"), bandeau en tête de Favoris, pastille sur l'onglet Favoris,
   triangle sur les lignes favorites perturbées, étiquette « Tes lignes » dans la liste.

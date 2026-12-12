@@ -568,3 +568,7 @@ button { font: inherit; color: inherit; }
 .map-chips { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; padding: 2px 2px 6px; margin: -2px -2px -6px; }
 .map-chips::-webkit-scrollbar { display: none; }
 .map-chip { flex: none; white-space: nowrap; }
+.journey-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.journey-actions .journey-map { margin-top: 0; }
+.journey-gmaps { border: 1px solid var(--line); background: var(--page); color: var(--fg); border-radius: 10px;
+  padding: 6px 12px; font-weight: 600; font-size: 13.3px; text-decoration: none; }

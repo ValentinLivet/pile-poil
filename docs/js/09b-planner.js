@@ -4,6 +4,8 @@
 // Tout est calculé dans le téléphone, à partir des horaires théoriques (data/trips) corrigés par le temps
 // réel quand le bus est suivi. Les adresses sont trouvées par la Base Adresse Nationale (api-adresse.data.gouv.fr,
 // service public gratuit, sans clé) ; seul le texte tapé lui est envoyé.
+// Chemins à pied / à vélo / en voiture par les rues : serveurs OSRM gratuits de FOSSGIS (données OpenStreetMap,
+// routing.openstreetmap.de) ; sans réponse, on garde une estimation à vol d'oiseau. Bus : tracé de la ligne.
 
 "use strict";
 
@@ -22,6 +24,8 @@ const PLAN = {
   results: 5,
 };
 const ADDRESS_API = "https://api-adresse.data.gouv.fr/search/";
+const STREET_API = "https://routing.openstreetmap.de"; // + /routed-foot | routed-bike | routed-car
+const STREET_PROFILES = { walk: "routed-foot", bike: "routed-bike", car: "routed-car" };
 const BELFORT_CENTER = { lat: 47.6387, lon: 6.8629 };
 
 const planner = {
@@ -279,7 +283,8 @@ async function busJourneys(from, to, when) {
             legs: [
               { type: "walk", minutes: start.walk, toName: start.stop.name, from, toPoint: start.stop },
               busLeg(entry, i, best.k, depart, best.arriveK),
-              ...(best.n.walk ? [{ type: "walk", minutes: best.n.walk, toName: best.n.stop.name, transfer: true }] : []),
+              ...(best.n.walk ? [{ type: "walk", minutes: best.n.walk, toName: best.n.stop.name, transfer: true,
+                fromPoint: quayInfo.get(route.stops[times[best.k][0]].id), toPoint: quayInfo.get(best.n.quayId) }] : []),
               busLeg(second.entry, best.c.k, second.alight, best.c.depart, second.arrive),
               { type: "walk", minutes: best.end.walk, fromPoint: best.end.stop, to },
             ],
@@ -301,8 +306,113 @@ function busLeg(entry, from, to, depart, arrive) {
     type: "bus", routeId: route.routeId, headsign: trip.headsign, depart, arrive,
     live: liveDelay(trip.tripId, entry.offset) !== null,
     fromName: stops[0].name, toName: stops[stops.length - 1].name, stopsCount: stops.length - 1,
-    path: stops.map((s) => [s.y / LAT_M, s.x / LON_M]),
+    stopsPath: stops.map((s) => [s.y / LAT_M, s.x / LON_M]),
   };
+}
+
+// Tracé réel de la ligne entre les arrêts d'un tronçon de bus (sinon : arrêts reliés en ligne droite).
+// On cherche le tracé de la ligne qui passe près de tous les arrêts, dans l'ordre.
+function busShape(leg) {
+  const points = leg.stopsPath;
+  segmentsOf(leg.routeId);
+  const paths = routePaths[leg.routeId] || [];
+  let best = null;
+  paths.forEach((list, p) => {
+    if (!list.length) return;
+    let total = 0;
+    let previous = -Infinity;
+    const along = [];
+    for (const [lat, lon] of points) {
+      const r = distanceAlong(leg.routeId, p, lon * LON_M, lat * LAT_M);
+      if (!r || r.d > 80 || r.s < previous - 30) return; // arrêt loin du tracé ou dans le mauvais ordre
+      previous = Math.max(r.s, previous);
+      along.push(previous);
+      total += r.d;
+    }
+    if (!best || total < best.total) best = { p, total, along };
+  });
+  if (!best) return points;
+  const start = best.along[0];
+  const end = best.along[best.along.length - 1];
+  const at = (s) => { const pt = pointAt(leg.routeId, best.p, s); return [pt.lat, pt.lon]; };
+  const shape = [at(start)];
+  for (const seg of routePaths[leg.routeId][best.p]) {
+    if (seg.s0 > start && seg.s0 < end) shape.push([seg.ay / LAT_M, seg.ax / LON_M]);
+  }
+  shape.push(at(end));
+  return shape;
+}
+
+// ---------- Chemins par les rues (OSRM FOSSGIS) ----------
+
+const streetCache = new Map(); // "profil|lat,lon|lat,lon" -> Promise({ path, meters, seconds } | null)
+
+function streetRoute(kind, a, b) {
+  const coord = (p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`;
+  const key = `${kind}|${coord(a)}|${coord(b)}`;
+  if (!streetCache.has(key)) {
+    const url = `${STREET_API}/${STREET_PROFILES[kind]}/route/v1/driving/${coord(a)};${coord(b)}?overview=full&geometries=geojson`;
+    streetCache.set(key, fetch(url, { signal: AbortSignal.timeout(8000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const route = data && data.code === "Ok" && data.routes[0];
+        if (!route) return null;
+        return { path: route.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
+          meters: route.distance, seconds: route.duration };
+      })
+      .catch(() => { streetCache.delete(key); return null; })); // on réessaiera à la prochaine recherche
+  }
+  return streetCache.get(key);
+}
+
+function legEnds(leg) {
+  return [leg.from || leg.fromPoint, leg.to || leg.toPoint];
+}
+
+// Remplace les estimations à vol d'oiseau par les vrais chemins (distance réelle par les rues),
+// puis recalcule les heures. Les horaires des bus, eux, ne changent pas.
+async function refineJourneys(journeys) {
+  await Promise.all(journeys.flatMap((j) => j.legs.map(async (leg) => {
+    if (leg.type === "bus") { leg.path = busShape(leg); return; }
+    const [a, b] = legEnds(leg);
+    if (!a || !b || metersBetween(a, b) < 20) return;
+    const street = await streetRoute(leg.type, a, b);
+    if (!street) return;
+    leg.path = street.path;
+    if (leg.type === "walk") leg.minutes = Math.max(1, Math.round(street.meters / PLAN.walkSpeed));
+    if (leg.type === "bike") leg.minutes = Math.max(2, Math.round(street.meters / PLAN.bikeSpeed));
+    if (leg.type === "car") {
+      leg.km = street.meters / 1000;
+      leg.minutes = Math.max(3, Math.round((street.seconds * 1.25) / 60)); // + feux et circulation en ville
+    }
+  })));
+  for (const j of journeys) {
+    const minutes = (types) => j.legs.filter((l) => types.includes(l.type)).reduce((sum, l) => sum + l.minutes, 0);
+    if (j.mode === "bus") {
+      const buses = j.legs.filter((l) => l.type === "bus");
+      const first = j.legs[0];
+      const last = j.legs[j.legs.length - 1];
+      j.leave = new Date(buses[0].depart - (first.type === "walk" ? first.minutes : 0) * 60000);
+      j.arrival = new Date(buses[buses.length - 1].arrive.getTime() + (last.type === "walk" ? last.minutes : 0) * 60000);
+    } else {
+      const extra = j.mode === "bike" ? 2 : j.mode === "car" ? 3 : 0; // décrocher/raccrocher, ouvrir la voiture
+      j.arrival = new Date(j.leave.getTime() + (minutes(["walk", "bike", "car"]) + extra) * 60000);
+    }
+    if (j.mode === "bike") j.cost = j.legs.find((l) => l.type === "bike").minutes * currentPrices().bikePerMin;
+    if (j.mode === "car") {
+      const car = j.legs.find((l) => l.type === "car");
+      const prices = currentPrices();
+      j.cost = Math.max(1, Math.ceil((2 * car.minutes) / 60)) * prices.carPerHour + 2 * car.km * prices.carPerKm;
+    }
+    j.refined = true;
+  }
+}
+
+// Lien Google Maps (gratuit, sans clé) : ouvre l'appli Maps avec le même départ et la même arrivée
+function googleMapsUrl(j) {
+  const mode = { bus: "transit", bike: "bicycling", car: "driving", walk: "walking" }[j.mode];
+  const pt = (p) => `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${pt(planner.from)}&destination=${pt(planner.to)}&travelmode=${mode}`;
 }
 
 // ---------- Calcul : vélo, voiture, marche ----------
@@ -416,7 +526,10 @@ function journeyHtml(j, index, now) {
       ${j.mode === "bus" ? ` · partir ${countdown(leaveIn)}` : ""}
       ${j.cost !== undefined ? ` · ≈ ${euros(j.cost)}` : ""}</div>
     <ul class="legs">${j.legs.filter((l) => l.minutes !== 0 || l.type !== "walk").map(legHtml).join("")}</ul>
-    <button class="journey-map">Voir sur la carte</button>
+    <div class="journey-actions">
+      <button class="journey-map">Voir sur la carte</button>
+      <a class="journey-gmaps" href="${googleMapsUrl(j)}" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
+    </div>
   </li>`;
 }
 
@@ -433,14 +546,15 @@ function showJourneyOnMap(j) {
   for (const leg of j.legs) {
     if (leg.type === "bus") {
       const route = state.routesById[leg.routeId];
-      add(L.polyline(leg.path, { color: route ? route.color : "#666", weight: 6, opacity: 0.9 }), leg.path);
+      const path = leg.path || leg.stopsPath;
+      add(L.polyline(path, { color: route ? route.color : "#666", weight: 6, opacity: 0.9 }), path);
     } else {
-      const a = leg.from || leg.fromPoint;
-      const b = leg.to || leg.toPoint;
+      const [a, b] = legEnds(leg);
       if (!a || !b) continue;
+      const path = leg.path || [pt(a), pt(b)]; // vrai chemin si disponible, sinon ligne droite
       const style = leg.type === "walk" ? { color: "#555", weight: 4, dashArray: "2 8" }
-        : { color: leg.type === "bike" ? "#1E9E5A" : "#7B4FD6", weight: 5, dashArray: "10 8" };
-      add(L.polyline([pt(a), pt(b)], style), [pt(a), pt(b)]);
+        : { color: leg.type === "bike" ? "#1E9E5A" : "#7B4FD6", weight: 5, dashArray: leg.path ? null : "10 8" };
+      add(L.polyline(path, style), path);
     }
   }
   for (const [place, label] of [[planner.from, "Départ"], [planner.to, "Arrivée"]]) {
@@ -489,11 +603,27 @@ async function runPlanner() {
       (arrêts à plus de ${PLAN.walkMax} m, ou plus de bus à cette heure).</li>`;
     return;
   }
-  const now = new Date();
-  out.innerHTML = planner.results.map((j, i) => journeyHtml(j, i, now)).join("");
-  for (const button of out.querySelectorAll(".journey-map")) {
-    button.addEventListener("click", () => showJourneyOnMap(planner.results[+button.closest(".journey").dataset.index]));
-  }
+  const results = planner.results;
+  const render = () => {
+    if (planner.results !== results) return; // une autre recherche a été lancée entre-temps
+    const now = new Date();
+    out.innerHTML = results.map((j, i) => journeyHtml(j, i, now)).join("");
+    for (const button of out.querySelectorAll(".journey-map")) {
+      button.addEventListener("click", () => showJourneyOnMap(results[+button.closest(".journey").dataset.index]));
+    }
+  };
+  render(); // tout de suite avec les estimations…
+  await refineJourneys(results); // …puis avec les vrais chemins par les rues
+  // Une fois mesurés par les rues, certains trajets ne valent plus la peine :
+  //  - à pied au-delà de 45 min ;
+  //  - en bus avec plus de 20 min de marche (rivière, voie ferrée… à contourner), s'il reste d'autres bus ;
+  // et on re-trie les bus (les heures de départ ont pu changer).
+  const tooLongWalk = (j) => j.mode === "bus" && j.legs.some((l) => l.type === "walk" && l.minutes > 20);
+  const buses = results.filter((j) => j.mode === "bus");
+  const goodBuses = buses.filter((j) => !tooLongWalk(j));
+  const others = results.filter((j) => j.mode !== "bus" && !(j.mode === "walk" && j.arrival - j.leave > 45 * 60000));
+  results.splice(0, results.length, ...pickBusJourneys(goodBuses.length ? goodBuses : buses), ...others);
+  render();
 }
 
 function openPlanner(to = null) {
