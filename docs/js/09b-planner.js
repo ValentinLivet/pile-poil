@@ -174,6 +174,85 @@ function deletePlace() {
   $("place-editor").close();
 }
 
+// ---------- Trajets (écran Trajet) créés à partir des lieux enregistrés ----------
+// Dans l'éditeur de trajet, chaque lieu a des pastilles (Maison, Travail…) : un appui remplit le nom,
+// choisit l'arrêt et calcule le temps pour le rejoindre (marche par les rues + 2 min de marge).
+// Si les deux lieux sont connus, on choisit une paire d'arrêts reliés par une même ligne.
+
+const TRIP_WALK_MARGIN = 2; // min ajoutées à la marche (le bus peut passer un peu en avance)
+const tripPlaces = { a: null, b: null };
+
+function stopsAround(point, limit = 8) {
+  return state.stops.map((stop) => ({ stop, d: metersBetween(stop, point) }))
+    .filter((x) => x.d <= PLAN.walkMax).sort((x, y) => x.d - y.d).slice(0, limit);
+}
+
+// Paire d'arrêts (A, B) desservis par une même ligne, avec le moins de marche au total
+function bestStopPair(pa, pb) {
+  const near = { a: stopsAround(pa), b: stopsAround(pb) };
+  let best = null;
+  for (const x of near.a) for (const y of near.b) {
+    if (x.stop.id === y.stop.id || !x.stop.lines.some((id) => y.stop.lines.includes(id))) continue;
+    const cost = x.d + y.d;
+    if (!best || cost < best.cost) best = { a: x.stop, b: y.stop, cost };
+  }
+  return best || { a: near.a[0]?.stop || null, b: near.b[0]?.stop || null };
+}
+
+async function tripWalkMinutes(place, stop) {
+  const street = await streetRoute("walk", place, stop);
+  const minutes = street ? Math.round(street.meters / PLAN.walkSpeed) : walkMinutes(metersBetween(place, stop));
+  return Math.min(60, Math.max(1, minutes) + TRIP_WALK_MARGIN);
+}
+
+async function applyTripPlaces() {
+  const sides = ["a", "b"].filter((side) => tripPlaces[side]);
+  if (!sides.length) return;
+  const pair = tripPlaces.a && tripPlaces.b ? bestStopPair(tripPlaces.a, tripPlaces.b) : null;
+  await Promise.all(sides.map(async (side) => {
+    const place = tripPlaces[side];
+    const stop = pair ? pair[side] : stopsAround(place, 1)[0]?.stop;
+    $(`trip-${side}-name`).value = placeTitle(place);
+    if (!stop) { $("trip-editor-error").textContent = `Aucun arrêt à moins de ${PLAN.walkMax} m de « ${placeTitle(place)} ».`; return; }
+    editor.stops[side] = stop;
+    $(`trip-${side}-stop`).value = stop.name;
+    $(`trip-${side}-walk`).value = "…";
+    $(`trip-${side}-walk`).value = await tripWalkMinutes(place, stop);
+  }));
+}
+
+function renderTripPlaceChips() {
+  for (const side of ["a", "b"]) {
+    const box = $(`trip-${side}-places`);
+    box.innerHTML = "";
+    box.hidden = !places.length;
+    for (const place of places) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `trip-place${tripPlaces[side] === place ? " on" : ""}`;
+      b.innerHTML = `${PLACE_ICONS[place.kind]}${escapeHtml(placeTitle(place))}`;
+      b.addEventListener("click", () => {
+        tripPlaces[side] = place;
+        $("trip-editor-error").textContent = "";
+        renderTripPlaceChips();
+        applyTripPlaces();
+      });
+      box.appendChild(b);
+    }
+  }
+}
+
+// À l'ouverture de l'éditeur : un nouveau trajet est pré-rempli Maison ⇄ Travail si les deux existent
+function prefillTripFromPlaces(isNew) {
+  tripPlaces.a = tripPlaces.b = null;
+  if (isNew) {
+    const home = places.find((p) => p.kind === "home");
+    const work = places.find((p) => p.kind === "work");
+    if (home && work) { tripPlaces.a = home; tripPlaces.b = work; applyTripPlaces(); }
+  }
+  renderTripPlaceChips();
+}
+
 // ---------- Recherche d'un lieu : ma position, lieux enregistrés, arrêts, lieux, adresses ----------
 
 const SEARCH_BOX = "6.55,47.40,7.15,47.85"; // secteur de Belfort (lon/lat min, lon/lat max)
@@ -851,6 +930,7 @@ function pickBusJourneys(list) {
 
 // ---------- Affichage ----------
 
+const WALK_SVG = `<svg class="ico walk-ico"><use href="#i-walk"/></svg>`;
 const MODE_LABELS = { bus: "Bus", bike: "Vélo Optymo", car: "Autopartage", walk: "À pied", ownbike: "Mon vélo", owncar: "Ma voiture" };
 
 // « 13 min · 1,0 km »
@@ -861,7 +941,7 @@ function legSize(leg) {
 function legHtml(leg) {
   if (leg.type === "walk") {
     const target = leg.toName ? ` jusqu'à ${escapeHtml(leg.toName)}` : leg.transfer ? "" : " jusqu'à l'arrivée";
-    return `<li class="leg leg-walk"><span class="leg-ico">🚶</span><span>${leg.transfer ? "Correspondance : " : ""}À pied${target}
+    return `<li class="leg leg-walk"><span class="leg-ico">${WALK_SVG}</span><span>${leg.transfer ? "Correspondance : " : ""}À pied${target}
       <small>${legSize(leg)}</small></span></li>`;
   }
   if (leg.type === "bus") {
@@ -893,7 +973,7 @@ function journeyHtml(j, index, now) {
   const showLeave = j.mode === "bus" && leaveIn >= 0 && leaveIn < 12 * 60; // pas de « partir dans 32 h »
   return `<li class="journey" data-index="${index}">
     <div class="journey-head">
-      <span class="journey-modes">${modes || "🚶"}</span>
+      <span class="journey-modes">${modes || `<span class="mode-pill">${WALK_SVG}</span>`}</span>
       <span class="journey-duration">${duration} min <small>${distance}</small></span>
     </div>
     <div class="journey-times"><b>${dayLabel(j.leave) ? `${dayLabel(j.leave)} ` : ""}${formatTime(j.leave)} → ${formatTime(j.arrival)}</b> · ${title}

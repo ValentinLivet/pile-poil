@@ -217,3 +217,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   prefers-reduced-motion. Animations : apparition des écrans/fiche/fenêtres, appui sur les boutons, onglet actif,
   résultats d'itinéraire en cascade. Couleurs : sable = élément choisi, ardoise = action, bleu = tracé.
 - Fiche arrêt : bouton « Y aller » (itinéraire depuis ma position).
+- Trajets ⇄ lieux : l'éditeur de trajet affiche les lieux enregistrés (pastilles) ; un appui remplit nom, arrêt
+  (paire d'arrêts sur une même ligne si les 2 lieux sont connus, bestStopPair) et temps d'accès (marche OSRM + 2 min).
+  Nouveau trajet pré-rempli Maison ⇄ Travail si les deux existent. Code dans 09b-planner.js (prefillTripFromPlaces).
+- Bus de l'écran Trajet cliquables (fiche de l'arrêt de départ, filtrée sur la ligne). Interrupteurs (input.switch)
+  pour les lignes et le réglage « Bus en mouvement ». Thème : pastille qui glisse (CSS :has).

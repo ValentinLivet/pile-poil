@@ -70,7 +70,7 @@ function renderLineList() {
     const li = document.createElement("li");
     li.innerHTML = `
       <label>
-        <input type="checkbox" ${state.visibleRoutes.has(route.id) ? "checked" : ""}>
+        <input type="checkbox" class="switch" aria-label="Afficher sur la carte" ${state.visibleRoutes.has(route.id) ? "checked" : ""}>
         ${badgeHtml(route)}
         <span class="line-name">${route.long}</span>
       </label>

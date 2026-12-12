@@ -264,7 +264,21 @@ async function renderTrip() {
           · ${tripDelayHtml(t)}</small>
       </span>
       <span class="trip-in">${countdown(minutesBetween(t.departure, now))}</span>`;
+    li.addEventListener("click", () => openTripBus(fromId, t.routeId));
     list.appendChild(li);
+  }
+}
+
+// Toucher un bus de la liste : fiche de l'arrêt de départ sur la carte, limitée à la ligne de ce bus
+async function openTripBus(stopId, routeId) {
+  const stop = stopById(stopId);
+  if (!stop) return;
+  showView("map");
+  await openStop(stop);
+  if (state.currentStop === stop && stop.lines.length > 1) {
+    state.lineFilter = routeId;
+    renderFilters();
+    renderDepartures();
   }
 }
 
@@ -420,6 +434,7 @@ function openTripEditor(existing) {
   $("btn-delete-trip").hidden = !existing;
   $("trip-editor-error").textContent = "";
   $("trip-editor").showModal();
+  prefillTripFromPlaces(!existing); // lieux enregistrés : pastilles + Maison ⇄ Travail pré-rempli (09b-planner.js)
 }
 
 function saveTripEditor() {
