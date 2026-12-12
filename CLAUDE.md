@@ -223,8 +223,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Bus de l'écran Trajet cliquables (fiche de l'arrêt de départ, filtrée sur la ligne). Interrupteurs (input.switch)
   pour les lignes et le réglage « Bus en mouvement ». Thème : pastille qui glisse (CSS :has).
 - Réglages : bouton « Partager l'application » (navigator.share, sinon copie du lien). Tri des lignes : bouton bascule 1-9 / A-Z.
-- Écran Arrêts et lignes : onglets Arrêts (favoris, 5 à proximité si position connue, tous de A à Z par pages de 40)
-  / Lignes (interrupteurs) ; la recherche filtre l'onglet ouvert (chiffres = numéro de ligne).
+- Écran Arrêts et lignes : onglets Lignes (à gauche, par défaut) / Arrêts (favoris, 5 à proximité si position connue, tous de A à Z par pages de 40)
+  ; la recherche filtre l'onglet ouvert (chiffres = numéro de ligne).
 - Emploi du temps (js/09c-schedule.js, écran #view-schedule, éditeur #schedule-editor) : horaires = nom, lieu (un bout
   d'un trajet : tripId + side), jours, début/fin, répétition chaque semaine ou 1 sur 2/3/4 (anchor = lundi de référence),
   date de fin facultative, couleur. localStorage "schedule" + "scheduleEarly" (avance à l'arrivée, 5 min).

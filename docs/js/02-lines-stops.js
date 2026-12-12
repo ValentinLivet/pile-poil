@@ -161,7 +161,7 @@ function renderStops() {
 // Lignes : interrupteurs d'affichage sur la carte. La barre de recherche filtre l'onglet ouvert.
 
 const STOPS_PAGE = 40;
-const stopsView = { tab: "stops", shown: STOPS_PAGE };
+const stopsView = { tab: "lines", shown: STOPS_PAGE }; // Lignes à gauche, ouvert par défaut
 
 function stopRow(stop, extra = "") {
   const li = document.createElement("li");
