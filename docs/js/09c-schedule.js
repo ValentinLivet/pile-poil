@@ -1,0 +1,400 @@
+// Pile Poil — Emploi du temps : les horaires de l'utilisateur (cours, travail, sport…) reliés à ses trajets.
+// Les fichiers de js/ sont chargés dans l'ordre (index.html) et partagent leurs variables globales.
+//
+// Un horaire = un nom, un lieu (un des deux bouts d'un trajet), des jours, une heure de début et de fin,
+// et une répétition : chaque semaine, ou 1 semaine sur 2 / 3 / 4 à partir d'une semaine donnée.
+// L'appli en déduit, pour chaque jour : quand partir pour arriver à l'heure au premier horaire,
+// et quel bus prendre pour rentrer après le dernier. Rien n'est envoyé : tout reste dans le téléphone.
+//
+// localStorage "schedule" = [{ id, title, tripId, side: "a"|"b", days: [1..7] (1 = lundi), start: "HH:MM",
+//   end: "HH:MM", every: 1..4, anchor: "AAAA-MM-JJ" (un lundi où l'horaire a lieu), until: "" | "AAAA-MM-JJ", color }]
+// localStorage "scheduleEarly" = minutes d'avance voulues à l'arrivée (5 par défaut)
+
+"use strict";
+
+const SCHEDULE_COLORS = ["#C0392B", "#2E7D32", "#5E35B1", "#0277BD", "#B7791F", "#546E7A"];
+const DAY_NAMES = ["", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const DAY_SHORT = ["", "L", "M", "M", "J", "V", "S", "D"];
+const WEEK_MS = 7 * 86400000;
+
+// ---------- Dates ----------
+
+function isoDay(date) { return ((date.getDay() + 6) % 7) + 1; } // 1 = lundi … 7 = dimanche
+
+function mondayOf(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - (isoDay(d) - 1));
+  return d;
+}
+
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function parseDateKey(key) {
+  const [y, m, d] = String(key).split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function atTime(date, hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
+}
+
+function shortDate(date) {
+  return date.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+}
+
+// ---------- Données ----------
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function loadSchedule() {
+  const list = readStorage("schedule", []);
+  if (!Array.isArray(list)) return [];
+  return list.filter((e) => e && typeof e === "object" && TIME_RE.test(e.start) && TIME_RE.test(e.end)
+    && Array.isArray(e.days) && typeof e.tripId === "string")
+    .map((e) => ({
+      id: String(e.id), title: String(e.title || "Horaire").slice(0, 40), tripId: e.tripId, side: e.side === "a" ? "a" : "b",
+      days: e.days.map(Number).filter((d) => d >= 1 && d <= 7), start: e.start, end: e.end,
+      every: [1, 2, 3, 4].includes(e.every) ? e.every : 1,
+      anchor: /^\d{4}-\d{2}-\d{2}$/.test(e.anchor) ? e.anchor : dateKey(mondayOf(new Date())),
+      until: /^\d{4}-\d{2}-\d{2}$/.test(e.until) ? e.until : "",
+      color: SCHEDULE_COLORS.includes(e.color) ? e.color : SCHEDULE_COLORS[0],
+    }))
+    .slice(0, 80);
+}
+
+const schedule = {
+  list: loadSchedule(),
+  early: Math.max(0, Math.min(30, Number(readStorage("scheduleEarly", 5)) || 0)),
+  weekOffset: 0, // semaine affichée dans l'écran (0 = cette semaine)
+  editing: null,
+};
+
+function saveSchedule() {
+  writeStorage("schedule", schedule.list);
+  renderSchedule();
+  renderScheduleCard();
+}
+
+// L'horaire a-t-il lieu ce jour-là ? (jour de la semaine, alternance, date de fin)
+function occursOn(event, date) {
+  if (!event.days.includes(isoDay(date))) return false;
+  if (event.until && date > parseDateKey(event.until)) return false;
+  if (event.every === 1) return true;
+  const weeks = Math.round((mondayOf(date) - parseDateKey(event.anchor)) / WEEK_MS);
+  return ((weeks % event.every) + event.every) % event.every === 0;
+}
+
+function eventsOn(date) {
+  return schedule.list.filter((e) => occursOn(e, date)).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function placeOf(event) {
+  const t = trip.list.find((x) => x.id === event.tripId);
+  return t ? { trip: t, here: t[event.side], other: t[event.side === "a" ? "b" : "a"] } : null;
+}
+
+// Déplacements d'une journée : pour chaque lieu, un aller avant le premier horaire et un retour après le dernier
+function movesOn(date) {
+  const groups = new Map();
+  for (const e of eventsOn(date)) {
+    const key = `${e.tripId}|${e.side}`;
+    if (!placeOf(e)) continue;
+    if (!groups.has(key)) groups.set(key, { first: e, last: e });
+    const g = groups.get(key);
+    if (e.end > g.last.end) g.last = e;
+  }
+  const moves = [];
+  for (const g of groups.values()) {
+    moves.push({ type: "go", event: g.first, time: atTime(date, g.first.start), date });
+    moves.push({ type: "back", event: g.last, time: atTime(date, g.last.end), date });
+  }
+  return moves.sort((a, b) => a.time - b.time);
+}
+
+// Prochains déplacements (sur 8 jours) : un aller dont l'horaire n'a pas commencé, un retour pas encore fait
+function upcomingMoves(now, count = 2) {
+  const list = [];
+  for (let i = 0; i < 8 && list.length < count; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    for (const m of movesOn(day)) {
+      const stillUseful = m.type === "go" ? m.time > now : m.time.getTime() + 90 * 60000 > now.getTime();
+      if (stillUseful && list.length < count) list.push(m);
+    }
+  }
+  return list;
+}
+
+// ---------- Bus conseillé pour un déplacement ----------
+
+async function busForMove(move, now) {
+  const p = placeOf(move.event);
+  if (!p) return null;
+  if (move.type === "go") {
+    // Dernier bus qui arrive assez tôt : arrivée à l'arrêt + marche jusqu'au lieu + avance voulue <= début
+    const deadline = move.time.getTime() - (schedule.early + p.here.walk) * 60000;
+    const ref = new Date(Math.max(now.getTime(), move.time.getTime() - 3 * 3600000));
+    const trips = await findTrips(p.other.stop, p.here.stop, ref);
+    const ok = trips.filter((t) => t.arrival.getTime() <= deadline && t.departure.getTime() - p.other.walk * 60000 >= now.getTime() - 60000);
+    const t = ok[ok.length - 1];
+    return t ? { ...t, leave: new Date(t.departure - p.other.walk * 60000), from: p.other, to: p.here } : { none: true, from: p.other, to: p.here };
+  }
+  // Retour : premier bus qu'on peut attraper en partant à la fin
+  const ready = new Date(Math.max(move.time.getTime() + p.here.walk * 60000, now.getTime()));
+  const trips = await findTrips(p.here.stop, p.other.stop, ready);
+  const t = trips.find((x) => x.departure >= ready);
+  return t ? { ...t, leave: new Date(t.departure - p.here.walk * 60000), from: p.here, to: p.other } : { none: true, from: p.here, to: p.other };
+}
+
+// ---------- Carte sur l'écran Trajet ----------
+
+let scheduleCardRun = 0;
+
+async function renderScheduleCard() {
+  const box = $("schedule-card");
+  if (!box) return;
+  const run = ++scheduleCardRun;
+  if (!schedule.list.length) {
+    box.innerHTML = `<div class="sched-empty"><svg class="ico"><use href="#i-calendar"/></svg>
+      <span><b>Ajoute ton emploi du temps</b><small>Cours, travail, sport… l'appli te dira quand partir et quand rentrer.</small></span></div>`;
+    return;
+  }
+  const now = new Date();
+  const moves = upcomingMoves(now);
+  if (!moves.length) {
+    box.innerHTML = `<div class="sched-empty"><svg class="ico"><use href="#i-calendar"/></svg>
+      <span><b>Rien de prévu cette semaine</b><small>Touche pour voir ou modifier ton emploi du temps.</small></span></div>`;
+    return;
+  }
+  const rows = await Promise.all(moves.map(async (m) => {
+    let bus = null;
+    try { bus = await busForMove(m, now); } catch { /* horaires indisponibles */ }
+    const day = dayLabel(m.time) || "Aujourd'hui";
+    const head = m.type === "go"
+      ? `${escapeHtml(m.event.title)} à <b>${m.event.start}</b>`
+      : `Fin à <b>${m.event.end}</b> · retour`;
+    let detail = "";
+    if (!bus) detail = `<small>Horaires indisponibles</small>`;
+    else if (bus.none) detail = `<small>${m.type === "go" ? "Aucun bus n'arrive à temps" : "Plus de bus ce jour-là"}</small>`;
+    else {
+      const leaveIn = minutesBetween(bus.leave, now);
+      detail = `<span class="sched-leave">Pars de ${escapeHtml(bus.from.name)} avant <b>${formatTime(bus.leave)}</b>
+        ${leaveIn >= 0 && leaveIn < 12 * 60 ? `<em>${countdown(leaveIn)}</em>` : ""}</span>
+        <small>${badgeHtml(state.routesById[bus.routeId])} ${formatTime(bus.departure)} → ${formatTime(bus.arrival)}
+        · arrivée ${escapeHtml(bus.to.name)}${bus.delay === null ? "" : " · temps réel"}</small>`;
+    }
+    return `<li class="sched-move" style="--c:${m.event.color}">
+      <span class="sched-kind ${m.type}">${m.type === "go" ? "Aller" : "Retour"}</span>
+      <div><div class="sched-head">${day} · ${head}</div>${detail}</div></li>`;
+  }));
+  if (run !== scheduleCardRun) return;
+  box.innerHTML = `<ul class="sched-moves">${rows.join("")}</ul>`;
+}
+
+// ---------- Écran « Mon emploi du temps » (semaine) ----------
+
+function repeatText(e) {
+  if (e.every === 1) return "chaque semaine";
+  return `1 semaine sur ${e.every}`;
+}
+
+function renderSchedule() {
+  const box = $("schedule-week");
+  if (!box) return;
+  const monday = new Date(mondayOf(new Date()).getTime() + schedule.weekOffset * WEEK_MS);
+  const sunday = new Date(monday.getTime() + 6 * 86400000);
+  $("schedule-week-label").textContent = schedule.weekOffset === 0 ? "Cette semaine"
+    : schedule.weekOffset === 1 ? "Semaine prochaine"
+    : `Semaine du ${monday.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+  $("schedule-week-dates").textContent = `${monday.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${sunday.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+  $("schedule-early").value = schedule.early;
+  $("schedule-need-trip").hidden = trip.list.length > 0;
+  box.innerHTML = "";
+  if (!schedule.list.length) {
+    box.innerHTML = `<p class="empty sched-intro">Ajoute tes horaires (cours, travail, sport…). Pour chacun, choisis le lieu
+      parmi tes trajets : l'appli calcule quand partir pour arriver à l'heure, et le bus pour rentrer après.</p>`;
+  }
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const events = eventsOn(date);
+    if (!events.length && i >= 5) continue; // week-end vide : on ne l'affiche pas
+    const day = document.createElement("div");
+    day.className = `sched-day${dateKey(date) === dateKey(new Date()) ? " today" : ""}`;
+    day.innerHTML = `<div class="sched-day-name">${DAY_NAMES[i + 1]} <span>${date.getDate()}</span></div>`;
+    const ul = document.createElement("ul");
+    ul.className = "sched-events";
+    if (!events.length) ul.innerHTML = `<li class="sched-none">Rien</li>`;
+    for (const e of events) {
+      const p = placeOf(e);
+      const li = document.createElement("li");
+      li.className = "sched-event";
+      li.style.setProperty("--c", e.color);
+      li.innerHTML = `<span class="sched-time">${e.start}<small>${e.end}</small></span>
+        <span class="sched-title">${escapeHtml(e.title)}<small>${p ? escapeHtml(p.here.name) : "trajet supprimé"}${e.every > 1 ? ` · ${repeatText(e)}` : ""}</small></span>`;
+      li.addEventListener("click", () => openScheduleEditor(e));
+      ul.appendChild(li);
+    }
+    day.appendChild(ul);
+    box.appendChild(day);
+  }
+}
+
+// ---------- Éditeur d'un horaire ----------
+
+function fillScheduleSelects(event) {
+  const where = $("sched-where");
+  where.innerHTML = "";
+  for (const t of trip.list) {
+    for (const side of ["b", "a"]) {
+      const other = t[side === "a" ? "b" : "a"];
+      where.add(new Option(`${t[side].name} (depuis ${other.name})`, `${t.id}|${side}`));
+    }
+  }
+  if (event) where.value = `${event.tripId}|${event.side}`;
+  // Semaine de départ de l'alternance : cette semaine et les 3 suivantes (ou celle déjà choisie)
+  const anchor = $("sched-anchor");
+  anchor.innerHTML = "";
+  const monday = mondayOf(new Date());
+  for (let i = 0; i < 4; i++) {
+    const m = new Date(monday.getTime() + i * WEEK_MS);
+    const label = i === 0 ? "Cette semaine" : i === 1 ? "La semaine prochaine" : `La semaine du ${m.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+    anchor.add(new Option(`${label} (${m.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })})`, dateKey(m)));
+  }
+  if (event && ![...anchor.options].some((o) => o.value === event.anchor)) {
+    // Ancienne semaine de référence : on la ramène à la prochaine semaine équivalente
+    let m = parseDateKey(event.anchor);
+    while (m < monday) m = new Date(m.getTime() + event.every * WEEK_MS);
+    if (![...anchor.options].some((o) => o.value === dateKey(m))) anchor.add(new Option(`Semaine du ${shortDate(m)}`, dateKey(m)), 0);
+    anchor.value = dateKey(m);
+  } else if (event) {
+    anchor.value = event.anchor;
+  }
+}
+
+function renderDayChips(days) {
+  const box = $("sched-days");
+  box.innerHTML = "";
+  for (let d = 1; d <= 7; d++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = DAY_SHORT[d];
+    b.title = DAY_NAMES[d];
+    b.dataset.day = d;
+    b.classList.toggle("on", days.includes(d));
+    b.addEventListener("click", () => b.classList.toggle("on"));
+    box.appendChild(b);
+  }
+}
+
+function renderColorChips(color) {
+  const box = $("sched-colors");
+  box.innerHTML = "";
+  for (const c of SCHEDULE_COLORS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.background = c;
+    b.dataset.color = c;
+    b.setAttribute("aria-label", "Couleur");
+    b.classList.toggle("on", c === color);
+    b.addEventListener("click", () => {
+      box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    });
+    box.appendChild(b);
+  }
+}
+
+function updateRepeatFields() {
+  $("sched-anchor-row").hidden = $("sched-every").value === "1";
+}
+
+function openScheduleEditor(event = null, presetDay = null) {
+  if (!trip.list.length) {
+    alert("Crée d'abord un trajet (ex. Maison ⇄ Travail) : l'horaire se place à un bout de ce trajet.");
+    return;
+  }
+  schedule.editing = event;
+  const e = event || { title: "", days: presetDay ? [presetDay] : [], start: "08:00", end: "12:00", every: 1, until: "",
+    color: SCHEDULE_COLORS[schedule.list.length % SCHEDULE_COLORS.length] };
+  $("sched-title").value = e.title;
+  fillScheduleSelects(event);
+  renderDayChips(e.days);
+  $("sched-start").value = e.start;
+  $("sched-end").value = e.end;
+  $("sched-every").value = String(e.every);
+  $("sched-until").value = e.until || "";
+  renderColorChips(e.color);
+  updateRepeatFields();
+  $("sched-editor-title").textContent = event ? "Modifier l'horaire" : "Nouvel horaire";
+  $("btn-delete-sched").hidden = !event;
+  $("btn-copy-sched").hidden = !event;
+  $("sched-error").textContent = "";
+  $("schedule-editor").showModal();
+}
+
+function readScheduleEditor() {
+  const days = [...document.querySelectorAll("#sched-days button.on")].map((b) => Number(b.dataset.day));
+  const [tripId, side] = $("sched-where").value.split("|");
+  const start = $("sched-start").value;
+  const end = $("sched-end").value;
+  const error = !$("sched-title").value.trim() ? "Donne un nom (ex. Cours de maths, Travail…)."
+    : !days.length ? "Choisis au moins un jour."
+    : !TIME_RE.test(start) || !TIME_RE.test(end) ? "Indique l'heure de début et de fin."
+    : end <= start ? "L'heure de fin doit être après le début." : "";
+  if (error) { $("sched-error").textContent = error; return null; }
+  return {
+    title: $("sched-title").value.trim().slice(0, 40), tripId, side, days, start, end,
+    every: Number($("sched-every").value) || 1, anchor: $("sched-anchor").value || dateKey(mondayOf(new Date())),
+    until: $("sched-until").value || "",
+    color: document.querySelector("#sched-colors button.on")?.dataset.color || SCHEDULE_COLORS[0],
+  };
+}
+
+function saveScheduleEditor() {
+  const data = readScheduleEditor();
+  if (!data) return;
+  if (schedule.editing) Object.assign(schedule.editing, data);
+  else schedule.list.push({ id: Math.random().toString(36).slice(2, 10), ...data });
+  $("schedule-editor").close();
+  saveSchedule();
+}
+
+// « Dupliquer » : même horaire, à modifier (ex. le TD qui suit le CM)
+function copyScheduleEditor() {
+  const data = readScheduleEditor();
+  if (!data) return;
+  schedule.editing = null;
+  $("sched-title").value = `${data.title} (copie)`;
+  $("sched-editor-title").textContent = "Nouvel horaire";
+  $("btn-delete-sched").hidden = true;
+  $("btn-copy-sched").hidden = true;
+}
+
+function deleteScheduleEvent() {
+  if (!schedule.editing || !confirm(`Supprimer « ${schedule.editing.title} » ?`)) return;
+  schedule.list = schedule.list.filter((x) => x !== schedule.editing);
+  $("schedule-editor").close();
+  saveSchedule();
+}
+
+function setupSchedule() {
+  $("schedule-card").addEventListener("click", () => showView("schedule"));
+  $("btn-open-schedule").addEventListener("click", () => showView("schedule"));
+  $("btn-schedule-back").addEventListener("click", () => showView("trip"));
+  $("btn-add-sched").addEventListener("click", () => openScheduleEditor());
+  $("btn-week-prev").addEventListener("click", () => { schedule.weekOffset--; renderSchedule(); });
+  $("btn-week-next").addEventListener("click", () => { schedule.weekOffset++; renderSchedule(); });
+  $("schedule-early").addEventListener("change", (e) => {
+    schedule.early = Math.max(0, Math.min(30, parseInt(e.target.value, 10) || 0));
+    e.target.value = schedule.early;
+    writeStorage("scheduleEarly", schedule.early);
+    renderScheduleCard();
+  });
+  $("sched-every").addEventListener("change", updateRepeatFields);
+  $("btn-save-sched").addEventListener("click", saveScheduleEditor);
+  $("btn-copy-sched").addEventListener("click", copyScheduleEditor);
+  $("btn-delete-sched").addEventListener("click", deleteScheduleEvent);
+  $("btn-cancel-sched").addEventListener("click", () => $("schedule-editor").close());
+  $("btn-sched-new-trip").addEventListener("click", () => openTripEditor(null));
+}

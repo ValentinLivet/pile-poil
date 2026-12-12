@@ -46,7 +46,7 @@ function renderSettings() {
 // ---------- Onglets (barre du bas) ----------
 // La carte reste toujours en fond ; les autres onglets sont des écrans posés par-dessus.
 
-const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings", plan: "view-plan" };
+const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings", plan: "view-plan", schedule: "view-schedule" };
 
 function showView(name) {
   state.view = name;
@@ -57,6 +57,7 @@ function showView(name) {
   if (name === "stops") renderStopSearch(); // affiche les arrêts favoris tant qu'on n'a rien tapé
   if (name === "favs") renderFavorites();
   if (name === "settings") renderSettings();
+  if (name === "schedule") renderSchedule();
   if (name === "map") map.invalidateSize();
 }
 

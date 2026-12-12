@@ -191,6 +191,7 @@ async function renderTrip() {
     $("trip-main").innerHTML = "";
     return;
   }
+  renderScheduleCard(); // emploi du temps : prochain aller / retour (09c-schedule.js)
   const aller = trip.direction === "aller";
   const from = aller ? current.a : current.b;
   const to = aller ? current.b : current.a;

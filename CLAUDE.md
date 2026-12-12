@@ -225,3 +225,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Réglages : bouton « Partager l'application » (navigator.share, sinon copie du lien). Tri des lignes : bouton bascule 1-9 / A-Z.
 - Écran Arrêts et lignes : onglets Arrêts (favoris, 5 à proximité si position connue, tous de A à Z par pages de 40)
   / Lignes (interrupteurs) ; la recherche filtre l'onglet ouvert (chiffres = numéro de ligne).
+- Emploi du temps (js/09c-schedule.js, écran #view-schedule, éditeur #schedule-editor) : horaires = nom, lieu (un bout
+  d'un trajet : tripId + side), jours, début/fin, répétition chaque semaine ou 1 sur 2/3/4 (anchor = lundi de référence),
+  date de fin facultative, couleur. localStorage "schedule" + "scheduleEarly" (avance à l'arrivée, 5 min).
+  Carte sur l'écran Trajet : prochain aller (dernier bus qui arrive à temps) et retour (premier bus après la fin),
+  par jour et par lieu (1er horaire / dernier horaire). Pas encore de notification (il faudrait Web Push + serveur).

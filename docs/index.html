@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=57"></script>
+  <script src="js/00-theme.js?v=58"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -70,6 +70,9 @@
       <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
       <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 12h5M14 18h3"/></symbol>
       <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
       <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></symbol>
     </defs>
   </svg>
@@ -163,6 +166,44 @@
     </div>
   </dialog>
 
+  <!-- Horaire de l'emploi du temps -->
+  <dialog id="schedule-editor" class="traffic-dialog trip-editor">
+    <div class="traffic-head">
+      <h2 id="sched-editor-title">Nouvel horaire</h2>
+      <button id="btn-cancel-sched" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <input id="sched-title" type="text" maxlength="40" placeholder="Nom (ex. Maths, Travail, Sport…)" autocomplete="off">
+    <label class="sched-label">Où ?</label>
+    <select id="sched-where" class="sched-select"></select>
+    <label class="sched-label">Quels jours ?</label>
+    <div id="sched-days" class="sched-days"></div>
+    <div class="sched-times">
+      <label>De <input id="sched-start" type="time"></label>
+      <label>à <input id="sched-end" type="time"></label>
+    </div>
+    <label class="sched-label">Répétition</label>
+    <select id="sched-every" class="sched-select">
+      <option value="1">Chaque semaine</option>
+      <option value="2">1 semaine sur 2</option>
+      <option value="3">1 semaine sur 3</option>
+      <option value="4">1 semaine sur 4</option>
+    </select>
+    <div id="sched-anchor-row">
+      <label class="sched-label">À partir de</label>
+      <select id="sched-anchor" class="sched-select"></select>
+    </div>
+    <label class="sched-label">Jusqu'au <small>(facultatif, ex. fin du semestre)</small></label>
+    <input id="sched-until" type="date">
+    <label class="sched-label">Couleur</label>
+    <div id="sched-colors" class="sched-colors"></div>
+    <p id="sched-error" class="editor-error"></p>
+    <div class="settings-actions editor-actions">
+      <button id="btn-delete-sched" class="settings-btn danger">Supprimer</button>
+      <button id="btn-copy-sched" class="settings-btn ghost">Dupliquer</button>
+      <button id="btn-save-sched" class="settings-btn">Enregistrer</button>
+    </div>
+  </dialog>
+
   <!-- Lieu enregistré (Maison, Travail, …) -->
   <dialog id="place-editor" class="traffic-dialog trip-editor">
     <div class="traffic-head">
@@ -224,13 +265,44 @@
     <div id="trip-content" class="view-body overlap">
       <button id="trip-alert" class="traffic-banner mine card" hidden></button>
       <p id="gtfs-warning" class="hint gtfs-warning" hidden></p>
+      <h3 class="section-title">Mon emploi du temps</h3>
+      <div id="schedule-card" class="card schedule-card" role="button" tabindex="0"></div>
       <h3 class="section-title">Bus suivants</h3>
       <ul id="trip-list" class="card-list trip-list"></ul>
       <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
       <button id="btn-open-plan" class="more">Rechercher un autre itinéraire</button>
 
       <p class="hint"><span class="live ontime"></span>heure corrigée avec la position réelle du bus.
-        Trajets, temps de marche et marge : onglet Réglages.</p>
+        Trajets, lieux et emploi du temps : onglet Réglages.</p>
+    </div>
+  </section>
+
+  <!-- ===== Emploi du temps (ouvert depuis l'écran Trajet ou les Réglages) ===== -->
+  <section id="view-schedule" class="view" hidden>
+    <div class="hero compact">
+      <div class="hero-top">
+        <button id="btn-schedule-back" class="hero-btn round" aria-label="Retour"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
+        <h2 class="hero-title plan-title">Mon emploi du temps</h2>
+      </div>
+      <div class="week-nav">
+        <button id="btn-week-prev" class="hero-btn round" aria-label="Semaine précédente"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
+        <div><b id="schedule-week-label"></b><small id="schedule-week-dates"></small></div>
+        <button id="btn-week-next" class="hero-btn round" aria-label="Semaine suivante"><svg class="ico"><use href="#i-chevron-right"/></svg></button>
+      </div>
+    </div>
+    <div class="view-body">
+      <div id="schedule-need-trip" class="card sched-need" hidden>
+        <p>Pour placer un horaire, il faut d'abord un trajet (ex. Maison ⇄ Travail).</p>
+        <button id="btn-sched-new-trip" class="settings-btn">Créer un trajet</button>
+      </div>
+      <div id="schedule-week"></div>
+      <button id="btn-add-sched" class="trip-empty-btn sched-add">+ Ajouter un horaire</button>
+      <div class="card settings-list">
+        <label class="settings-row"><span>Arriver en avance de<small>Pour avoir le temps d'aller en salle, de se poser…</small></span>
+          <span><input id="schedule-early" type="number" min="0" max="30" inputmode="numeric"> min</span></label>
+      </div>
+      <p class="hint">L'appli conseille le bus qui te fait arriver à l'heure au premier horaire de la journée, et celui
+        qui part après le dernier pour rentrer. Tout reste dans ton téléphone.</p>
     </div>
   </section>
 
@@ -364,6 +436,7 @@
       </div>
       <div class="settings-actions">
         <button id="btn-add-trip" class="settings-btn">Ajouter un trajet</button>
+        <button id="btn-open-schedule" class="settings-btn ghost"><svg class="ico"><use href="#i-calendar"/></svg>Mon emploi du temps</button>
       </div>
 
 
@@ -406,16 +479,17 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=57"></script>
-  <script src="js/02-lines-stops.js?v=57"></script>
-  <script src="js/03-stop-sheet.js?v=57"></script>
-  <script src="js/04-traffic.js?v=57"></script>
-  <script src="js/05-ui.js?v=57"></script>
-  <script src="js/06-buses.js?v=57"></script>
-  <script src="js/07-sharing.js?v=57"></script>
-  <script src="js/08-predictions.js?v=57"></script>
-  <script src="js/09-trip.js?v=57"></script>
-  <script src="js/09b-planner.js?v=57"></script>
-  <script src="js/10-main.js?v=57"></script>
+  <script src="js/01-base.js?v=58"></script>
+  <script src="js/02-lines-stops.js?v=58"></script>
+  <script src="js/03-stop-sheet.js?v=58"></script>
+  <script src="js/04-traffic.js?v=58"></script>
+  <script src="js/05-ui.js?v=58"></script>
+  <script src="js/06-buses.js?v=58"></script>
+  <script src="js/07-sharing.js?v=58"></script>
+  <script src="js/08-predictions.js?v=58"></script>
+  <script src="js/09-trip.js?v=58"></script>
+  <script src="js/09b-planner.js?v=58"></script>
+  <script src="js/09c-schedule.js?v=58"></script>
+  <script src="js/10-main.js?v=58"></script>
 </body>
 </html>
