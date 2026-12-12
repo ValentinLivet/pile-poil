@@ -77,6 +77,7 @@ function foldMargin(list) {
 function saveTrips() {
   writeStorage("trips", trip.list);
   writeStorage("activeTrip", trip.activeId);
+  if (typeof scheduleAlertSync === "function") scheduleAlertSync(); // temps de marche changés → alertes
 }
 
 const trip = {

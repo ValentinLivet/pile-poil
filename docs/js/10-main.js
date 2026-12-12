@@ -64,6 +64,7 @@ async function init() {
   setupTrip();
   setupPlanner();
   setupSchedule();
+  setupAlerts();
   $("btn-open-plan").addEventListener("click", () => openPlanner());
 
   // Barre d'onglets + barre de recherche de la carte (ouvre l'onglet Arrêts)

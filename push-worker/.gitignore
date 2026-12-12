@@ -1,0 +1,4 @@
+.vapid-private
+.wrangler/
+node_modules/
+.dev.vars

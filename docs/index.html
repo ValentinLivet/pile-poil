@@ -8,9 +8,9 @@
   <meta name="color-scheme" content="light dark">
   <!-- Sécurité (CSP) : le navigateur refuse tout code ou toute connexion hors de cette liste.
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=59"></script>
+  <script src="js/00-theme.js?v=62"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -301,8 +301,21 @@
         <label class="settings-row"><span>Arriver en avance de<small>Pour avoir le temps d'aller en salle, de se poser…</small></span>
           <span><input id="schedule-early" type="number" min="0" max="30" inputmode="numeric"> min</span></label>
       </div>
+      <h3 class="section-title">Alertes</h3>
+      <div class="card settings-list">
+        <label class="settings-row"><span>Me prévenir quand partir<small id="alerts-status"></small></span>
+          <input id="set-alerts" type="checkbox" class="switch"></label>
+        <label id="row-alert-before" class="settings-row" hidden><span>Prévenir en avance de<small>Avant l'heure limite de départ</small></span>
+          <span><input id="alerts-before" type="number" min="0" max="30" inputmode="numeric"> min</span></label>
+        <label id="row-alert-back" class="settings-row" hidden><span>Aussi pour rentrer<small>Après le dernier horaire de la journée</small></span>
+          <input id="set-alerts-back" type="checkbox" class="switch"></label>
+        <div id="row-alert-test" class="settings-row" hidden><button id="btn-alert-test" class="settings-btn ghost">Envoyer une alerte test</button></div>
+      </div>
+      <p class="hint">Une alerte avant l'aller du matin et une avant le retour, même appli fermée. Les alertes des 7 prochains
+        jours sont préparées à chaque ouverture : ouvre l'appli au moins une fois par semaine. Seules les heures et le texte des
+        alertes sont envoyés au serveur d'alertes (aucun nom, aucune position).</p>
       <p class="hint">L'appli conseille le bus qui te fait arriver à l'heure au premier horaire de la journée, et celui
-        qui part après le dernier pour rentrer. Tout reste dans ton téléphone.</p>
+        qui part après le dernier pour rentrer. Ton emploi du temps reste dans ton téléphone.</p>
     </div>
   </section>
 
@@ -479,17 +492,18 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=59"></script>
-  <script src="js/02-lines-stops.js?v=59"></script>
-  <script src="js/03-stop-sheet.js?v=59"></script>
-  <script src="js/04-traffic.js?v=59"></script>
-  <script src="js/05-ui.js?v=59"></script>
-  <script src="js/06-buses.js?v=59"></script>
-  <script src="js/07-sharing.js?v=59"></script>
-  <script src="js/08-predictions.js?v=59"></script>
-  <script src="js/09-trip.js?v=59"></script>
-  <script src="js/09b-planner.js?v=59"></script>
-  <script src="js/09c-schedule.js?v=59"></script>
-  <script src="js/10-main.js?v=59"></script>
+  <script src="js/01-base.js?v=62"></script>
+  <script src="js/02-lines-stops.js?v=62"></script>
+  <script src="js/03-stop-sheet.js?v=62"></script>
+  <script src="js/04-traffic.js?v=62"></script>
+  <script src="js/05-ui.js?v=62"></script>
+  <script src="js/06-buses.js?v=62"></script>
+  <script src="js/07-sharing.js?v=62"></script>
+  <script src="js/08-predictions.js?v=62"></script>
+  <script src="js/09-trip.js?v=62"></script>
+  <script src="js/09b-planner.js?v=62"></script>
+  <script src="js/09c-schedule.js?v=62"></script>
+  <script src="js/09d-alerts.js?v=62"></script>
+  <script src="js/10-main.js?v=62"></script>
 </body>
 </html>

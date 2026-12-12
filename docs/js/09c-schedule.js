@@ -76,6 +76,7 @@ function saveSchedule() {
   writeStorage("schedule", schedule.list);
   renderSchedule();
   renderScheduleCard();
+  scheduleAlertSync(); // alertes (09d-alerts.js)
 }
 
 // L'horaire a-t-il lieu ce jour-là ? (jour de la semaine, alternance, date de fin)
@@ -390,6 +391,7 @@ function setupSchedule() {
     e.target.value = schedule.early;
     writeStorage("scheduleEarly", schedule.early);
     renderScheduleCard();
+    scheduleAlertSync();
   });
   $("sched-every").addEventListener("change", updateRepeatFields);
   $("btn-save-sched").addEventListener("click", saveScheduleEditor);

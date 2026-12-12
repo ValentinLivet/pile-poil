@@ -230,3 +230,10 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   date de fin facultative, couleur. localStorage "schedule" + "scheduleEarly" (avance à l'arrivée, 5 min).
   Carte sur l'écran Trajet : prochain aller (dernier bus qui arrive à temps) et retour (premier bus après la fin),
   par jour et par lieu (1er horaire / dernier horaire). Pas encore de notification (il faudrait Web Push + serveur).
+- Alertes « pars maintenant » (Web Push, appli fermée) : js/09d-alerts.js (réglages dans l'écran Emploi du temps)
+  calcule les alertes des 7 jours (aller + retour, X min avant l'heure limite) et les envoie au serveur
+  push-worker/ (Cloudflare Worker « pile-poil-alertes » + base D1 + cron chaque minute,
+  https://pile-poil-alertes.pile-poil-collecteur.workers.dev). Push SANS contenu : sw.js va lire le texte sur /pending.
+  Clé VAPID publique dans wrangler.toml et 09d ; clé privée = secret Cloudflare VAPID_PRIVATE (copie locale
+  push-worker/.vapid-private, ignorée par Git). Déployer : cd push-worker ; npx wrangler deploy.
+  Logs des envois : npx wrangler tail (dans push-worker). Resynchro à chaque ouverture (au plus toutes les 30 min).

@@ -1,9 +1,10 @@
-﻿// Service worker : un petit programme que le navigateur garde en arriÃ¨re-plan.
+// Service worker : un petit programme que le navigateur garde en arriÃ¨re-plan.
 // Il intercepte les tÃ©lÃ©chargements de l'appli pour la faire marcher sans rÃ©seau
 // (carte des lignes, arrÃªts et horaires thÃ©oriques ; pas le fond de carte ni le temps rÃ©el).
 
 // Ã€ augmenter quand on change la liste APP_SHELL ou la stratÃ©gie ci-dessous
-const CACHE = "bus-belfort-v9";
+const CACHE = "bus-belfort-v10";
+const PUSH_CONFIG = "pile-poil-push"; // adresse du serveur d'alertes + identifiant (écrit par js/09d-alerts.js)
 
 // Fichiers indispensables, tÃ©lÃ©chargÃ©s dÃ¨s l'installation
 const APP_SHELL = [
@@ -57,7 +58,8 @@ self.addEventListener("activate", (event) => {
   // Supprime les caches des anciennes versions
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // (sauf la configuration des alertes, qui n'est pas un cache de fichiers)
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PUSH_CONFIG).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -103,4 +105,40 @@ self.addEventListener("fetch", (event) => {
       return cached || network;
     }),
   );
+});
+
+// ---------- Alertes « pars maintenant » ----------
+// Le serveur d'alertes envoie un push SANS contenu (rien à chiffrer, le service de push ne voit rien) :
+// on va chercher ici le texte des alertes arrivées à l'heure, puis on les affiche.
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    let list = [];
+    try {
+      const config = await (await caches.open(PUSH_CONFIG)).match("push-config");
+      const { api, id, token } = await config.json();
+      const response = await fetch(`${api}/pending`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, token }),
+      });
+      list = (await response.json()).alerts || [];
+    } catch { /* réseau indisponible : message générique ci-dessous */ }
+    if (!list.length) {
+      list = [{ title: "Pile Poil", body: "C'est bientôt l'heure de partir : ouvre l'appli pour voir ton bus.", tag: "pile-poil" }];
+    }
+    await Promise.all(list.map((a) => self.registration.showNotification(a.title, {
+      body: a.body, tag: a.tag, renotify: true, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+      timestamp: a.at || Date.now(), data: { url: "./?view=trip" },
+    })));
+  })());
+});
+
+// Toucher la notification : ouvre l'appli sur l'écran Trajet (ou la ramène au premier plan)
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if ("focus" in client) { await client.focus(); if ("navigate" in client) client.navigate(event.notification.data.url); return; }
+    }
+    await self.clients.openWindow(event.notification.data.url);
+  })());
 });

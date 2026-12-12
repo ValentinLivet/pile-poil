@@ -1,0 +1,20 @@
+# Serveur d'alertes Pile Poil (Cloudflare Workers, offre gratuite)
+# Déployer : npx wrangler deploy   (depuis ce dossier)
+name = "pile-poil-alertes"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Toutes les minutes : envoie les alertes arrivées à l'heure
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# Clé publique VAPID (pas secrète : elle est aussi dans l'appli). La clé privée est un secret Cloudflare.
+VAPID_PUBLIC = "BKWY93trQq3jtOb_bdFsObZJW8XXQy3yntlJf8as334rrs0C5Bmctho1TDp_3Obak4MEzNlr2ZU2_xq_T-U2dwE"
+VAPID_SUBJECT = "https://valentinlivet.github.io/bus-belfort/"
+ALLOWED_ORIGINS = "https://valentinlivet.github.io,http://localhost:8000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pile-poil-alertes"
+database_id = "4cbe47d8-544e-4cc7-b057-59fbc9a24fa4"
