@@ -68,17 +68,37 @@ function lineBadgeByShort(short) {
   return route ? badgeHtml(route) : `<span class="badge" style="background:#888;color:#fff">${escapeHtml(short)}</span>`;
 }
 
-function bannerHtml(alerts) {
+function bannerHtml(alerts, prefix = "") {
   const first = alerts[0];
   const more = alerts.length > 1 ? ` (+${alerts.length - 1})` : "";
   return `<svg class="ico"><use href="#i-alert"/></svg>
-    <span><strong>${escapeHtml(first.title)}${more}</strong>Ligne${first.lines.length > 1 ? "s" : ""} ${
-      escapeHtml(first.lines.join(", "))} · toucher pour les détails</span>`;
+    <span>${prefix ? `<small class="banner-prefix">${prefix}</small>` : ""}<strong>${escapeHtml(first.title)}${more}</strong>Ligne${
+      first.lines.length > 1 ? "s" : ""} ${escapeHtml(first.lines.join(", "))} · toucher pour les détails</span>`;
+}
+
+// Perturbations masquées par l'utilisateur sur la carte (une fois lues) : liens gardés dans le téléphone
+const DISMISSED_KEY = "dismissedAlerts";
+
+function dismissedAlerts() {
+  try { return new Set(JSON.parse(localStorage.getItem(DISMISSED_KEY) || "[]")); } catch { return new Set(); }
+}
+
+function alertKey(alert) {
+  return alert.link || alert.title;
 }
 
 function renderTraffic() {
   const chip = $("chip-traffic");
   const mine = alertsForShorts(myLineShorts());
+  // Mes lignes touchées : bandeau orange sur la carte (tant qu'il n'est pas masqué),
+  // bandeau dans Favoris et pastille sur l'onglet Favoris
+  const dismissed = dismissedAlerts();
+  const fresh = mine.filter((a) => !dismissed.has(alertKey(a)));
+  $("map-alert").hidden = fresh.length === 0;
+  if (fresh.length) $("map-alert-open").innerHTML = bannerHtml(fresh, "Sur tes lignes");
+  $("fav-alert").hidden = mine.length === 0;
+  if (mine.length) $("fav-alert").innerHTML = bannerHtml(mine, "Sur tes lignes");
+  $("favs-dot").hidden = mine.length === 0;
   chip.hidden = traffic.alerts.length === 0;
   chip.classList.toggle("mine", mine.length > 0);
   chip.querySelector("span").textContent = traffic.alerts.length === 1 ? "1 info trafic" : `${traffic.alerts.length} infos trafic`;
@@ -89,6 +109,7 @@ function renderTraffic() {
   if (tripAlerts.length) $("trip-alert").innerHTML = bannerHtml(tripAlerts);
   renderSheetAlert();
   if ($("traffic-dialog").open) renderTrafficList();
+  if (state.view === "favs") renderFavoriteLines(); // triangle sur les lignes favorites perturbées
 }
 
 // Fiche arrêt : perturbations sur les lignes qui desservent l'arrêt
@@ -113,8 +134,10 @@ function renderTrafficList() {
   list.innerHTML = "";
   for (const alert of sorted) {
     const li = document.createElement("li");
-    li.classList.toggle("mine", alert.lines.some((l) => mine.has(l)));
+    const isMine = alert.lines.some((l) => mine.has(l));
+    li.classList.toggle("mine", isMine);
     li.innerHTML = `
+      ${isMine ? `<span class="mine-tag">Tes lignes</span>` : ""}
       <div class="traffic-title">${escapeHtml(alert.title)}</div>
       <div class="traffic-meta">${escapeHtml(alert.date)} ${alert.lines.map(lineBadgeByShort).join("")}</div>
       <div class="traffic-text loading">Chargement du détail…</div>`;
@@ -163,6 +186,17 @@ function setupTraffic() {
   $("chip-traffic").addEventListener("click", openTraffic);
   $("trip-alert").addEventListener("click", openTraffic);
   $("sheet-alert").addEventListener("click", openTraffic);
+  $("fav-alert").addEventListener("click", openTraffic);
+  $("map-alert-open").addEventListener("click", openTraffic);
+  // Croix : masque le bandeau de la carte pour ces perturbations (il revient si une nouvelle arrive)
+  $("map-alert-close").addEventListener("click", () => {
+    const dismissed = dismissedAlerts();
+    for (const a of alertsForShorts(myLineShorts())) dismissed.add(alertKey(a));
+    // On ne garde que les perturbations encore publiées (la liste ne grossit pas indéfiniment)
+    const current = new Set(traffic.alerts.map(alertKey));
+    try { localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed].filter((k) => current.has(k)))); } catch { /* rien */ }
+    renderTraffic();
+  });
   $("btn-close-traffic").addEventListener("click", () => $("traffic-dialog").close());
   // Toucher le fond grisé ferme la fenêtre
   $("traffic-dialog").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });

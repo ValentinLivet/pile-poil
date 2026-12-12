@@ -8,9 +8,9 @@
   <meta name="color-scheme" content="light dark">
   <!-- Sécurité (CSP) : le navigateur refuse tout code ou toute connexion hors de cette liste.
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=35"></script>
+  <script src="js/00-theme.js?v=41"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
   <!-- Icônes dessinées une seule fois, réutilisées partout avec <svg><use href="#i-…"/></svg> -->
@@ -54,14 +54,23 @@
   <div id="map"></div>
 
   <div class="map-top">
-    <button id="map-search" class="map-search">
-      <svg class="ico"><use href="#i-search"/></svg><span>Chercher un arrêt ou une ligne</span>
-    </button>
+    <div class="map-search-row">
+      <button id="map-search" class="map-search">
+        <svg class="ico"><use href="#i-search"/></svg><span>Chercher un arrêt ou une ligne</span>
+      </button>
+      <button id="chip-plan" class="map-plan-btn" aria-label="Rechercher un itinéraire"><svg class="ico"><use href="#i-route"/></svg><span>Itinéraire</span></button>
+    </div>
     <div class="map-chips">
       <button id="chip-bikes" class="map-chip"><svg class="ico"><use href="#i-bike"/></svg>Vélos</button>
       <button id="chip-cars" class="map-chip"><svg class="ico"><use href="#i-car"/></svg>Autopartage</button>
       <button id="chip-traffic" class="map-chip traffic" hidden><svg class="ico"><use href="#i-alert"/></svg><span></span></button>
     </div>
+    <!-- Perturbation sur une de MES lignes (favorites ou de mes trajets) : bien visible sur la carte -->
+    <div id="map-alert" class="map-alert" hidden>
+      <button id="map-alert-open" class="map-alert-text"></button>
+      <button id="map-alert-close" class="map-alert-close" aria-label="Masquer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <button id="plan-clear" class="map-chip plan-clear" hidden><svg class="ico"><use href="#i-x"/></svg>Effacer l'itinéraire</button>
     <span id="status" class="status"></span>
   </div>
 
@@ -126,6 +135,15 @@
     </div>
   </dialog>
 
+  <!-- Vélos / autopartage : comment ça marche (résumé des infos Optymo) -->
+  <dialog id="sharing-info" class="traffic-dialog sharing-info">
+    <div class="traffic-head">
+      <h2 id="sharing-info-title"></h2>
+      <button id="btn-close-sharing-info" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="sharing-info-body"></div>
+  </dialog>
+
   <!-- Info trafic : liste des perturbations publiées par Optymo -->
   <dialog id="traffic-dialog" class="traffic-dialog">
     <div class="traffic-head">
@@ -154,14 +172,45 @@
       </div>
     </div>
     <div id="trip-content" class="view-body overlap">
-      <button id="trip-alert" class="traffic-banner card" hidden></button>
+      <button id="trip-alert" class="traffic-banner mine card" hidden></button>
       <p id="gtfs-warning" class="hint gtfs-warning" hidden></p>
       <h3 class="section-title">Bus suivants</h3>
       <ul id="trip-list" class="card-list trip-list"></ul>
       <button id="btn-trip-map" class="more">Voir l'arrêt sur la carte</button>
+      <button id="btn-open-plan" class="more">Rechercher un autre itinéraire</button>
 
       <p class="hint"><span class="live ontime"></span>heure corrigée avec la position réelle du bus.
         Trajets, temps de marche et marge : onglet Réglages.</p>
+    </div>
+  </section>
+
+  <!-- ===== Recherche d'itinéraire (ouverte depuis la carte ou l'écran Trajet) ===== -->
+  <section id="view-plan" class="view" hidden>
+    <div class="hero compact">
+      <div class="hero-top">
+        <button id="btn-plan-back" class="hero-btn round" aria-label="Retour à la carte"><svg class="ico"><use href="#i-x"/></svg></button>
+        <h2 class="hero-title plan-title">Itinéraire</h2>
+      </div>
+      <div class="plan-fields">
+        <div class="plan-inputs">
+          <input id="plan-from" type="search" placeholder="Départ : adresse, arrêt…" autocomplete="off">
+          <ul id="plan-from-results" class="picker-results plan-picker"></ul>
+          <input id="plan-to" type="search" placeholder="Arrivée : adresse, arrêt…" autocomplete="off">
+          <ul id="plan-to-results" class="picker-results plan-picker"></ul>
+        </div>
+        <button id="plan-swap" class="hero-btn round" aria-label="Inverser départ et arrivée"><svg class="ico"><use href="#i-swap"/></svg></button>
+      </div>
+      <div class="plan-options">
+        <label>Partir à <input id="plan-time" type="time"> <small>(vide = maintenant)</small></label>
+        <label><input id="plan-bike" type="checkbox" checked> Vélo</label>
+        <label><input id="plan-car" type="checkbox" checked> Voiture</label>
+      </div>
+      <button id="plan-go" class="trip-empty-btn">Rechercher</button>
+    </div>
+    <div class="view-body">
+      <ul id="plan-results" class="plan-results"></ul>
+      <p class="hint">Bus : horaires théoriques corrigés par le temps réel, au plus 1 correspondance.
+        Vélo et voiture : durées estimées, disponibilités en direct. Adresses : Base Adresse Nationale (api-adresse.data.gouv.fr).</p>
     </div>
   </section>
 
@@ -203,6 +252,7 @@
       <h2 class="hero-title">Favoris</h2>
     </div>
     <div class="view-body">
+      <button id="fav-alert" class="traffic-banner mine card" hidden></button>
       <h3 class="section-title">Arrêts</h3>
       <div id="fav-stops"></div>
       <h3 class="section-title">Lignes</h3>
@@ -277,7 +327,7 @@
     <button data-view="trip"><svg class="ico"><use href="#i-route"/></svg>Trajet</button>
     <button data-view="map"><svg class="ico"><use href="#i-map"/></svg>Carte</button>
     <button data-view="stops"><svg class="ico"><use href="#i-search"/></svg>Arrêts</button>
-    <button data-view="favs"><svg class="ico"><use href="#i-star"/></svg>Favoris</button>
+    <button data-view="favs"><svg class="ico"><use href="#i-star"/></svg>Favoris<span id="favs-dot" class="tab-dot" hidden></span></button>
     <button data-view="settings"><svg class="ico"><use href="#i-settings"/></svg>Réglages</button>
   </nav>
 
@@ -289,15 +339,16 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=35"></script>
-  <script src="js/02-lines-stops.js?v=35"></script>
-  <script src="js/03-stop-sheet.js?v=35"></script>
-  <script src="js/04-traffic.js?v=35"></script>
-  <script src="js/05-ui.js?v=35"></script>
-  <script src="js/06-buses.js?v=35"></script>
-  <script src="js/07-sharing.js?v=35"></script>
-  <script src="js/08-predictions.js?v=35"></script>
-  <script src="js/09-trip.js?v=35"></script>
-  <script src="js/10-main.js?v=35"></script>
+  <script src="js/01-base.js?v=41"></script>
+  <script src="js/02-lines-stops.js?v=41"></script>
+  <script src="js/03-stop-sheet.js?v=41"></script>
+  <script src="js/04-traffic.js?v=41"></script>
+  <script src="js/05-ui.js?v=41"></script>
+  <script src="js/06-buses.js?v=41"></script>
+  <script src="js/07-sharing.js?v=41"></script>
+  <script src="js/08-predictions.js?v=41"></script>
+  <script src="js/09-trip.js?v=41"></script>
+  <script src="js/09b-planner.js?v=41"></script>
+  <script src="js/10-main.js?v=41"></script>
 </body>
 </html>

@@ -21,6 +21,23 @@ const SHARING = {
   },
 };
 const SHARING_INTERVAL = 60000; // les flux se mettent à jour toutes les 60 s
+const CAR_TYPES_URL = "https://data.optymo.fr/als/vehicle_types.json"; // modèles (électrique, places…)
+
+// Tarifs publiés sur optymo.fr (relevés le 2026-12-12) ; changement annoncé au 1er janvier 2027.
+// Vélos : le tarif à la minute vient aussi du flux GBFS officiel quand il est disponible.
+const SHARING_PRICES = [
+  { from: "2000-01-01", bikePerMin: 0.04, carPerHour: 1, carPerKm: 0.20 },
+  { from: "2027-01-01", bikePerMin: 0.05, carPerHour: 1.5, carPerKm: 0.35 },
+];
+
+function currentPrices() {
+  const today = new Date().toISOString().slice(0, 10);
+  return SHARING_PRICES.filter((p) => p.from <= today).pop();
+}
+
+function euros(value) {
+  return value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+}
 
 const BIKE_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 12 17h-1M15 9l-1-3h-2.5"/></svg>`;
 const CAR_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5M3 16h18M5 11h14"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>`;
@@ -84,6 +101,12 @@ async function loadSharing(kind) {
       };
     }
   }
+  if (kind === "cars" && !sharing.carTypes) {
+    try {
+      const types = await fetchJson([CAR_TYPES_URL]);
+      sharing.carTypes = Object.fromEntries(types.data.vehicle_types.map((v) => [v.vehicle_type_id, v]));
+    } catch { sharing.carTypes = {}; }
+  }
   const status = await fetchJson(feed.status);
   for (const st of status.data.stations) {
     const station = sharing.stations[kind][st.station_id];
@@ -131,19 +154,29 @@ function sharingPopup(kind, station) {
         ${closed ? "<em>Station fermée</em><br>" : ""}
         <b>${num(st.num_bikes_available)}</b> vélo${st.num_bikes_available > 1 ? "s" : ""} disponible${st.num_bikes_available > 1 ? "s" : ""}
         · <b>${num(st.num_docks_available)}</b> place${st.num_docks_available > 1 ? "s" : ""} libre${st.num_docks_available > 1 ? "s" : ""}<br>
-        <small>Capacité ${num(station.info.capacity)} · mis à jour à ${updated}</small>
+        <small>Capacité ${num(station.info.capacity)} · mis à jour à ${updated}</small><br>
+        <small>Vélos électriques · ${euros(currentPrices().bikePerMin)}/min · avec le Pass Optymo</small><br>
+        <button class="share-help" data-kind="bikes">Comment ça marche ?</button>
       </div>`;
   }
   const where = station.near ? `près de ${station.near}` : "";
   const cars = st && st.vehicle_types_available ? st.vehicle_types_available.filter((v) => v.count > 0) : [];
   const list = cars.length
-    ? cars.map((v) => `${num(v.count)} × ${escapeHtml(v.vehicle_type_name || "voiture")}`).join("<br>")
+    ? cars.map((v) => {
+      const type = (sharing.carTypes || {})[v.vehicle_type_id];
+      const details = type ? [type.propulsion_type === "electric" ? "électrique" : null,
+        type.rider_capacity ? `${num(type.rider_capacity)} places` : null].filter(Boolean).join(", ") : "";
+      return `${num(v.count)} × ${escapeHtml(v.vehicle_type_name || "voiture")}${details ? ` <small>(${details})</small>` : ""}`;
+    }).join("<br>")
     : "Aucune voiture disponible";
+  const prices = currentPrices();
   return `<div class="share-popup">
       <strong>${CAR_SVG} Autopartage Optymo</strong><br>
       ${escapeHtml(where)} <small>(station ${escapeHtml(station.info.name || "")})</small><br>
       ${list}<br>
-      <small>Mis à jour à ${updated}</small>
+      <small>${euros(prices.carPerHour)}/h + ${euros(prices.carPerKm)}/km · sur réservation · mis à jour à ${updated}</small><br>
+      <a class="share-link" href="https://www.optymo.fr/voiture/auto-libre-service/reservation/" target="_blank" rel="noopener">Réserver sur optymo.fr</a>
+      <button class="share-help" data-kind="cars">Comment ça marche ?</button>
     </div>`;
 }
 
@@ -201,7 +234,47 @@ function toggleSharing(kind) {
   updateSharingTimer();
 }
 
+// Fenêtre "Comment ça marche ?" (vélos ou autopartage), résumé des informations publiées par Optymo
+function openSharingInfo(kind) {
+  const p = currentPrices();
+  $("sharing-info-title").textContent = kind === "bikes" ? "Vélos en libre-service" : "Autopartage (voitures)";
+  $("sharing-info-body").innerHTML = kind === "bikes" ? `
+    <p>Environ 300 vélos <b>électriques</b> dans une trentaine de stations, 24 h/24.</p>
+    <h4>S'inscrire</h4><p>Il suffit du <b>Pass Optymo</b> (carte gratuite, sans engagement, la même que pour le bus).
+      Dès 16 ans avec une autorisation parentale.</p>
+    <h4>Prix</h4><p>${euros(p.bikePerMin)} la minute, prélevé chaque mois. Location de 24 h au maximum.
+      ${p.bikePerMin < 0.05 ? "Passe à 0,05 €/min le 1er janvier 2027." : ""}</p>
+    <h4>Prendre un vélo</h4><p>Serre le frein gauche du vélo en bout de rangée, pose ton Pass sur l'autocollant du cadre,
+      puis resserre le frein après le bip. Voyant vert = vélo en état ; rouge = vélo en panne.</p>
+    <h4>Rendre le vélo</h4><p>Accroche-le en bout de rangée dans une station : un double bip confirme le retour.
+      Pause possible en reposant le Pass sur le cadre.</p>
+    <h4>Contact</h4><p>Service client vélos : <a href="tel:0974990266">09 74 99 02 66</a>.</p>
+    <p class="hint">Résumé des informations publiées sur optymo.fr (décembre 2026), peut changer :
+      <a href="https://www.optymo.fr/velo/velo-en-libre-service/informations-pratiques/" target="_blank" rel="noopener">voir la page officielle</a>.</p>` : `
+    <p>Une cinquantaine de stations, une voiture par station en général (citadines, utilitaire, électrique).</p>
+    <h4>S'inscrire</h4><p>En agence Optymo (13 rue de Madrid ou 1 boulevard Carnot) avec pièce d'identité,
+      justificatif de domicile, permis et RIB. 18 ans minimum. Compter une dizaine de jours.</p>
+    <h4>Prix</h4><p>${euros(p.carPerHour)} de l'heure + ${euros(p.carPerKm)} du km, carburant compris
+      (parking et péages en plus). ${p.carPerHour < 1.5 ? "Passe à 1,50 €/h + 0,35 €/km le 1er janvier 2027." : ""}</p>
+    <h4>Réserver et ouvrir</h4><p>Réservation sur optymo.fr ou dans l'appli « Optymo Autopartage ».
+      La voiture s'ouvre avec le Pass Optymo ou l'appli ; clés dans la boîte à gants. Fais le tour des dégâts avant de partir.</p>
+    <h4>Rendre la voiture</h4><p>À la même station, à l'heure prévue (pénalité au-delà de 30 min de retard).
+      Laisse au moins la moitié du réservoir.</p>
+    <h4>Assistance</h4><p>24 h/24 : <a href="tel:0176635001">01 76 63 50 01</a>.</p>
+    <p><a class="share-link" href="https://www.optymo.fr/voiture/auto-libre-service/reservation/" target="_blank" rel="noopener">Réserver sur optymo.fr</a></p>
+    <p class="hint">Résumé des informations publiées sur optymo.fr (décembre 2026), peut changer :
+      <a href="https://www.optymo.fr/voiture/auto-libre-service/informations-pratiques/" target="_blank" rel="noopener">voir la page officielle</a>.</p>`;
+  $("sharing-info").showModal();
+}
+
 function setupSharing() {
+  // Boutons "Comment ça marche ?" des bulles (créées à la volée par Leaflet)
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest(".share-help");
+    if (button) openSharingInfo(button.dataset.kind);
+  });
+  $("btn-close-sharing-info").addEventListener("click", () => $("sharing-info").close());
+  $("sharing-info").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   for (const kind of ["bikes", "cars"]) {
     $(`chip-${kind}`).classList.toggle("active", sharing.enabled[kind]);
     $(`chip-${kind}`).addEventListener("click", () => toggleSharing(kind));

@@ -493,3 +493,78 @@ button { font: inherit; color: inherit; }
 .gtfs-warning { color: #7A4B00; background: #FFF1D6; border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; }
 .gtfs-warning[hidden] { display: none; }
 [data-theme="dark"] .gtfs-warning { color: #F2C77A; background: #3A2E17; }
+
+/* ===================== Info trafic sur MES lignes : bien visible ===================== */
+.map-alert { display: flex; align-items: stretch; background: #C25A00; color: #fff; border-radius: 14px;
+  box-shadow: var(--shadow); overflow: hidden; }
+.map-alert[hidden] { display: none; }
+.map-alert-text { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; border: none;
+  background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.35; padding: 10px 4px 10px 12px; cursor: pointer; }
+.map-alert-text .ico { width: 22px; height: 22px; flex: none; }
+.map-alert-text strong { display: block; }
+.map-alert-close { border: none; background: rgba(0, 0, 0, 0.12); color: inherit; padding: 0 12px; cursor: pointer; }
+.map-alert-close .ico { width: 18px; height: 18px; }
+.banner-prefix { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; opacity: .85; }
+.traffic-banner.mine { background: #C25A00; color: #fff; }
+[data-theme="dark"] .traffic-banner.mine { background: #C25A00; color: #fff; }
+.tabbar button { position: relative; }
+.tab-dot { position: absolute; top: 6px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%;
+  background: #E8590C; box-shadow: 0 0 0 2px var(--card); }
+.tab-dot[hidden] { display: none; }
+.line-alert { color: #C25A00; margin-left: 6px; display: inline-flex; }
+.line-alert .ico { width: 18px; height: 18px; }
+.mine-tag { display: inline-block; background: #C25A00; color: #fff; font-size: 11px; font-weight: 700;
+  border-radius: 8px; padding: 1px 7px; margin-bottom: 4px; }
+
+/* ===================== Vélos / autopartage : infos ===================== */
+.share-help, .share-link { display: inline-block; margin-top: 6px; border: 1px solid var(--line); background: var(--page);
+  color: var(--fg); border-radius: 10px; padding: 4px 10px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.share-link { margin-right: 4px; }
+.sharing-info { overflow-y: auto; }
+.sharing-info h4 { margin: 14px 0 2px; font-size: 14px; }
+.sharing-info p { margin: 4px 0; font-size: 14px; line-height: 1.5; }
+.sharing-info a { color: inherit; }
+
+/* ===================== Recherche d'itinéraire ===================== */
+.plan-title { margin: 0; }
+.plan-fields { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.plan-inputs { flex: 1; min-width: 0; }
+.plan-inputs input { width: 100%; box-sizing: border-box; padding: 10px 12px; margin: 3px 0; font-size: 16px;
+  border: none; border-radius: 12px; background: var(--card); color: var(--fg); }
+.plan-picker { background: var(--card); color: var(--fg); border-radius: 12px; padding: 0 10px; }
+.plan-picker:empty { display: none; }
+.plan-picker .ico { width: 16px; height: 16px; vertical-align: -3px; }
+.plan-kind { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-right: 4px; }
+.plan-options { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 10px 0; font-size: 14px; }
+.plan-options input[type="time"] { font-size: 15px; padding: 4px 6px; border: none; border-radius: 8px; }
+.plan-options input[type="checkbox"] { width: 18px; height: 18px; vertical-align: -4px; accent-color: var(--sand); }
+.plan-options small { opacity: .8; }
+.plan-results { list-style: none; margin: 0; padding: 0; }
+.plan-results > li.empty { padding: 12px 4px; }
+.journey { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 12px 14px; margin-bottom: 12px; }
+.journey-head { display: flex; justify-content: space-between; align-items: center; }
+.journey-modes { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.journey-duration { font-size: 20px; font-weight: 700; }
+.journey-times { font-size: 14px; margin: 4px 0 6px; }
+.mode-pill { display: inline-flex; padding: 3px 6px; border-radius: 8px; background: var(--page); color: var(--fg); }
+.legs { list-style: none; margin: 0; padding: 0 0 0 2px; border-left: 3px solid var(--line); }
+.leg { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0 5px 8px; font-size: 14px; line-height: 1.4; }
+.leg small { display: block; color: var(--muted); font-size: 12px; }
+.leg-ico { width: 22px; text-align: center; flex: none; }
+.journey-map { margin-top: 8px; border: 1px solid var(--line); background: var(--page); color: var(--fg); border-radius: 10px;
+  padding: 6px 12px; font-weight: 600; cursor: pointer; }
+.map-chip.plan-clear { align-self: flex-start; }
+.map-chip.plan-clear[hidden] { display: none; }
+
+/* Barre de recherche de la carte + bouton Itinéraire ; pastilles sur une ligne (défilement si trop larges) */
+.map-search-row { display: flex; gap: 8px; }
+.map-search-row .map-search { flex: 1; min-width: 0; }
+.map-search-row .map-search span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-plan-btn { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: none; border-radius: 24px; padding: 4px 12px; background: var(--brand); color: var(--brand-ink);
+  font-size: 11px; font-weight: 700; box-shadow: var(--shadow); cursor: pointer; }
+.map-plan-btn .ico { width: 20px; height: 20px; }
+[data-theme="dark"] .map-plan-btn { background: var(--sand); color: var(--sand-ink); }
+.map-chips { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; padding: 2px 2px 6px; margin: -2px -2px -6px; }
+.map-chips::-webkit-scrollbar { display: none; }
+.map-chip { flex: none; white-space: nowrap; }

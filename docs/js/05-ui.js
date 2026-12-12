@@ -46,7 +46,7 @@ function renderSettings() {
 // ---------- Onglets (barre du bas) ----------
 // La carte reste toujours en fond ; les autres onglets sont des écrans posés par-dessus.
 
-const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings" };
+const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings", plan: "view-plan" };
 
 function showView(name) {
   state.view = name;

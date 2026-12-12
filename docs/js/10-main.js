@@ -62,6 +62,8 @@ async function init() {
   try { localStorage.removeItem("predictionLog"); } catch { /* rien */ }
   setupSharing();
   setupTrip();
+  setupPlanner();
+  $("btn-open-plan").addEventListener("click", () => openPlanner());
 
   // Barre d'onglets + barre de recherche de la carte (ouvre l'onglet Arrêts)
   for (const button of document.querySelectorAll(".tabbar button")) {

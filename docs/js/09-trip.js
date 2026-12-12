@@ -317,8 +317,10 @@ function renderFavoriteLines() {
   list.innerHTML = "";
   for (const route of routes) {
     const li = document.createElement("li");
+    const disrupted = alertsForShorts(new Set([route.short])).length > 0;
     li.innerHTML = `
-      <div class="line-row">${badgeHtml(route)}<span class="line-name">${route.long}</span></div>
+      <div class="line-row">${badgeHtml(route)}<span class="line-name">${escapeHtml(route.long)}</span>
+        ${disrupted ? `<span class="line-alert" title="Perturbation en cours"><svg class="ico"><use href="#i-alert"/></svg></span>` : ""}</div>
       <button class="icon-btn star on" aria-label="Retirer des favoris">${starHtml()}</button>`;
     li.querySelector(".line-row").addEventListener("click", () => {
       setRouteVisible(route.id, true);

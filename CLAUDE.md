@@ -173,6 +173,19 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   le sens (avant/arrière) vient de rawHeading (déplacement réel, sinon course reconnue). Hors tracé : ancien calcul.
   Dès l'ouverture : sens déduit de la destination affichée (pathTowards : tracé dont le terminus est près
   d'un arrêt de ce nom), et horaires détaillés des lignes affichées chargés pour reconnaître les courses.
+- Recherche d'itinéraire (js/09b-planner.js, écran #view-plan, bouton « Itinéraire » à côté de la recherche de la carte
+  et sur l'écran Trajet) : départ/arrivée = Ma position, arrêts, ou adresses (Base Adresse Nationale
+  api-adresse.data.gouv.fr, CORS ok, ajoutée à la CSP). Bus : horaires data/trips (+ retard temps réel si suivi),
+  direct ou 1 correspondance (≤ 250 m à pied, 2 à 30 min d'attente), arrêts à ≤ 900 m, fenêtre 2 h ; par voyage
+  on garde la montée qui fait partir le plus tard ; filtre de dominance. Vélo : station la plus proche avec vélo
+  / avec place (dispo actuelle), 17 km/h. Voiture : station d'autopartage la plus proche, estimation aller-retour.
+  Marche si ≤ 45 min. Durées vélo/voiture = estimations (vol d'oiseau × détour).
+- Info trafic de MES lignes (favorites + lignes des trajets) : bandeau orange sur la carte (#map-alert, masquable,
+  clés masquées dans localStorage "dismissedAlerts"), bandeau en tête de Favoris, pastille sur l'onglet Favoris,
+  triangle sur les lignes favorites perturbées, étiquette « Tes lignes » dans la liste.
+- Vélos / autopartage : bulles enrichies (tarifs SHARING_PRICES avec bascule au 01/01/2027, modèles via
+  data.optymo.fr/als/vehicle_types.json) + fenêtre « Comment ça marche ? » (#sharing-info) = résumé des pages
+  optymo.fr (relevé le 2026-12-12 ; à revérifier si Optymo change ses tarifs).
 - Fiabilité des prévisions mesurée dans le téléphone : SUPPRIMÉE le 2026-12-12 (remplacée par le collecteur
   Cloudflare ; l'ancienne clé localStorage "predictionLog" est effacée au démarrage).
 - Fiche arrêt glissable (téléphone, < 700 px) : zone #sheet-drag (poignée + en-tête, collante en haut),
