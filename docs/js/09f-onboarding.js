@@ -113,8 +113,7 @@ const ICS_TUTO = [
 function openIcsGuide() {
   tuto.slides = ICS_TUTO;
   tuto.lastLabel = "Compris";
-  tuto.onClose = () => openIcsImporter();
-  writeStorage("icsGuideSeen", true);
+  tuto.onClose = () => openIcsImporter(null, true);
   tuto.index = 0;
   renderTuto(0);
   $("tuto").hidden = false;

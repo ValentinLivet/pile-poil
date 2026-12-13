@@ -270,7 +270,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   téléphone, import dans l'appli ; bouton « Comment trouver le lien ? » dans la fenêtre d'import (ferme la fenêtre, ouvre l'aide).
 - Guide en images (v85) : le carrousel du tuto est générique (`tuto.slides`, `tuto.lastLabel`, `tuto.onClose`) ; `ICS_TUTO` (09f)
   = 5 pages avec maquettes HTML/CSS (`mock()`, pas de captures : rien de personnel) et liens directs Outlook (perso / Microsoft 365).
-  S'ouvre au 1er appui sur « Importer (.ics) » (`icsGuideSeen`) et via « Guide en images » ; à la fermeture, retour à la fenêtre d'import.
+  S'ouvre à chaque appui sur « Importer (.ics) » (`openIcsImporter(null, true)` le saute) et via « Guide en images » ; à la fermeture, retour à la fenêtre d'import.
 
 ## Reste à faire (noté le 2026-12-13, alertes validées sur le téléphone)
 ### Limites actuelles des alertes

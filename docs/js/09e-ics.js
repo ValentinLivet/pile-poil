@@ -245,13 +245,13 @@ function showIcsStep(step) {
   $("btn-refresh-ics").hidden = step !== "setup" || !ics.draft?.existing || !ics.draft.url;
 }
 
-function openIcsImporter(source = null) {
+function openIcsImporter(source = null, skipGuide = false) {
   if (!trip.list.length) {
     alert("Crée d'abord un trajet (ex. Maison ⇄ Travail) : les cours se placent à un bout de ce trajet.");
     return;
   }
-  // Première fois : on montre d'abord le guide en images (il revient ici à sa fermeture)
-  if (!source && !readStorage("icsGuideSeen", false)) { openIcsGuide(); return; }
+  // On montre d'abord le guide en images, à chaque nouvel import (« Passer » pour l'ignorer ; il revient ici à sa fermeture)
+  if (!source && !skipGuide) { openIcsGuide(); return; }
   $("ics-error").textContent = "";
   $("ics-url").value = "";
   $("ics-file").value = "";
