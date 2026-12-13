@@ -89,32 +89,77 @@ function mock(rows, target = -1) {
   return `<div class="mock" aria-hidden="true">${lines.join("")}</div>`;
 }
 
-const ICS_TUTO = [
-  { mock: mock([["Sur ordinateur, c'est plus simple", "title"], ["Réglages de l'agenda", ""], ["Publier un calendrier", ""]], 2),
-    title: "Le plus simple : sur un ordinateur",
-    text: "Le lien se crée dans les réglages de ton agenda (Outlook, Google, ENT). Dans l'appli de l'agenda sur téléphone, ces réglages ne s'ouvrent pas : ouvre plutôt la page dans Chrome en cochant « Version pour ordinateur » dans son menu ⋮, ou fais-le sur un ordinateur." },
-  { mock: mock([["Paramètres", "title"], ["Calendrier", ""], ["Calendriers partagés", ""]], 2),
-    title: "Outlook : ouvre les paramètres",
-    text: "Touche le lien ci-dessous et connecte-toi si besoin. Tu risques d'arriver sur ta boîte mail et pas directement dans les paramètres : dans ce cas, touche la roue dentée ⚙ en haut à droite, puis Calendrier › Calendriers partagés.",
-    links: [{ label: "Compte perso (Outlook.com, Hotmail)", url: "https://outlook.live.com/mail/options/calendar/SharedCalendars" },
-            { label: "Compte école ou travail (Microsoft 365)", url: "https://outlook.cloud.microsoft/mail/options/calendar/SharedCalendars" }] },
-  { mock: mock([["Publier un calendrier", "title"], ["Sélectionner un calendrier", "field"], ["Sélectionner les autorisations", "field"], ["Publier", "btn"]], 2),
-    title: "Choisis ton calendrier et publie",
-    text: "Descends jusqu'à « Publier un calendrier ». Dans la première liste, choisis ton calendrier (par exemple « Cours »). Dans la seconde, choisis « Peut afficher les titres et les lieux », puis touche Publier." },
-  { mock: mock([["Calendrier publié", "title"], ["HTML : https://…/calendar.html", ""], ["ICS : https://…/calendar.ics", "field"], ["Copier le lien", "btn"]], 2),
-    title: "Copie le lien « ICS »",
-    text: "Deux liens apparaissent : « HTML » (une page web, inutile ici) et « ICS ». Copie le lien ICS : appui dessus puis « Copier le lien ». Envoie-le ensuite sur ton téléphone (message à toi-même, e-mail)." },
-  { mock: mock([["Google Agenda ou ENT", "title"], ["Google : Paramètres › ton agenda", ""], ["Adresse secrète au format iCal", "field"], ["ENT : Exporter, S'abonner, .ics", ""]], 2),
-    title: "Google Agenda ou ENT",
-    text: "Google Agenda (sur ordinateur) : roue dentée › Paramètres › ton calendrier › « Intégrer l'agenda », puis copie l'« adresse secrète au format iCal ». Sur l'ENT de l'école, cherche « Exporter », « S'abonner », « iCal » ou « .ics »." },
-  { mock: mock([["Importer un emploi du temps", "title"], ["https://…  (colle le lien ici)", "field"], ["Importer", "btn"]], 1),
-    title: "Colle le lien dans l'appli",
-    text: "Reviens dans la fenêtre d'import : appuie dans le champ, colle le lien, puis touche Importer. Choisis ensuite le trajet et le lieu des cours, une couleur, et enregistre. L'emploi du temps se mettra à jour tout seul." },
+// Texte des pages : **gras** autorisé, tout le reste est échappé
+const richText = (t) => escapeHtml(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+
+const OUTLOOK_LINKS = [
+  { label: "Compte perso (Outlook.com, Hotmail)", url: "https://outlook.live.com/mail/options/calendar/SharedCalendars" },
+  { label: "Compte école ou travail (Microsoft 365)", url: "https://outlook.cloud.microsoft/mail/options/calendar/SharedCalendars" },
 ];
+
+// Une série de pages par messagerie ; la première page (choix) et la dernière (coller le lien) sont communes
+const ICS_PROVIDERS = {
+  outlook: { label: "Outlook", slides: [
+    { mock: mock([["Paramètres", "title"], ["Calendrier", ""], ["Calendriers partagés", ""]], 2),
+      title: "Outlook : ouvre les paramètres",
+      steps: ["Touche ton lien ci-dessous et connecte-toi si besoin.",
+        "Si tu arrives sur ta **boîte mail** : touche la roue dentée ⚙ en haut à droite, puis **Calendrier › Calendriers partagés**."],
+      links: OUTLOOK_LINKS },
+    { mock: mock([["Publier un calendrier", "title"], ["Sélectionner un calendrier", "field"], ["Sélectionner les autorisations", "field"], ["Publier", "btn"]], 2),
+      title: "Publie ton calendrier",
+      steps: ["Sous **Publier un calendrier**, choisis ton calendrier dans la première liste.",
+        "Dans la seconde, choisis **Peut afficher les titres et les lieux**.", "Touche **Publier**."] },
+    { mock: mock([["Calendrier publié", "title"], ["HTML : https://…/calendar.html", ""], ["ICS : https://…/calendar.ics", "field"], ["Copier le lien", "btn"]], 2),
+      title: "Copie le lien ICS",
+      steps: ["Deux liens apparaissent : HTML (une page web, inutile ici) et **ICS**.",
+        "Copie le lien **ICS** (appui dessus puis « Copier le lien »).", "Envoie-le sur ton téléphone : message à toi-même, e-mail…"] },
+  ] },
+  google: { label: "Gmail / Google", slides: [
+    { mock: mock([["Paramètres", "title"], ["Paramètres de mes agendas", ""], ["Ton agenda", ""]], 2),
+      title: "Google Agenda : ouvre les réglages",
+      steps: ["Ouvre le lien ci-dessous **sur ordinateur** (l'appli mobile n'a pas cette option) et connecte-toi.",
+        "Dans la colonne de gauche, sous **Paramètres de mes agendas**, choisis ton agenda."],
+      links: [{ label: "Réglages de Google Agenda", url: "https://calendar.google.com/calendar/r/settings" }] },
+    { mock: mock([["Intégrer l'agenda", "title"], ["Adresse publique au format iCal", ""], ["Adresse secrète au format iCal", "field"]], 2),
+      title: "Copie l'adresse secrète",
+      steps: ["Descends jusqu'à **Intégrer l'agenda**.",
+        "Copie l'**adresse secrète au format iCal** (pas l'adresse publique).", "Envoie-la sur ton téléphone : message à toi-même, e-mail…"],
+      note: "Cette adresse donne accès à ton agenda : ne la partage pas." },
+  ] },
+  apple: { label: "Apple (iCloud)", slides: [
+    { mock: mock([["Calendriers", "title"], ["Ton calendrier  ⓘ", ""], ["Calendrier public", "field"], ["Partager le lien", "btn"]], 2),
+      title: "Apple Calendrier : partage le lien",
+      steps: ["Dans l'appli **Calendrier** de l'iPhone, touche **Calendriers**, puis le ⓘ à côté de ton calendrier.",
+        "Active **Calendrier public**.", "Touche **Partager le lien**, puis **Copier**.",
+        "Envoie-le sur ton téléphone si tu l'as copié ailleurs. Le lien commence par webcal:// : l'appli le comprend."] },
+  ] },
+  other: { label: "Autre / école", slides: [
+    { mock: mock([["Réglages de l'agenda", "title"], ["Partager, Publier, S'abonner", ""], ["Exporter / iCal / .ics", "field"]], 2),
+      title: "Autre messagerie ou ENT",
+      steps: ["Dans les réglages de ton agenda (sur ordinateur), cherche **Partager**, **Publier**, **S'abonner**, **Exporter**, **iCal** ou **.ics**.",
+        "Prends le **lien d'abonnement** (il finit souvent par .ics ou commence par webcal://).",
+        "S'il n'y a que le téléchargement, prends le **fichier .ics** : tu le choisiras dans l'appli (il ne se mettra pas à jour tout seul)."] },
+  ] },
+};
+
+function icsSlides(provider) {
+  const choose = { chips: Object.entries(ICS_PROVIDERS).map(([key, p]) => ({ key, label: p.label, on: key === provider })),
+    title: "Où est ton agenda ?",
+    text: "Le lien d'abonnement se crée dans les réglages de ton agenda, plus facilement sur ordinateur. Sur téléphone, l'appli de l'agenda n'ouvre pas ces réglages : passe par Chrome (menu ⋮ › Version pour ordinateur).",
+    icon: "i-calendar" };
+  const paste = { mock: mock([["Importer un emploi du temps", "title"], ["https://…  (colle le lien ici)", "field"], ["Importer", "btn"]], 1),
+    title: "Colle le lien dans l'appli",
+    steps: ["Appuie dans le champ « Lien d'abonnement » et colle le lien.", "Touche **Importer**.",
+      "Choisis le trajet et le lieu des cours, une couleur, puis **Enregistrer**."],
+    note: "L'emploi du temps se mettra ensuite à jour tout seul." };
+  return [choose, ...ICS_PROVIDERS[provider].slides, paste];
+}
+
+let icsProvider = "outlook";
 
 // Ouvre le guide d'import .ics ; à sa fermeture, on revient à la fenêtre d'import
 function openIcsGuide() {
-  tuto.slides = ICS_TUTO;
+  tuto.slides = icsSlides(icsProvider);
   tuto.lastLabel = "Compris";
   tuto.onClose = () => openIcsImporter(null, true);
   tuto.index = 0;
@@ -122,17 +167,26 @@ function openIcsGuide() {
   $("tuto").hidden = false;
 }
 
+
+
 // Les pages sont posées côte à côte dans une « piste » qui glisse : en tirant avec le doigt, on voit la page voisine arriver.
 function tutoPanel(slide) {
   // Maquette et liens : du HTML écrit ici dans le code, jamais saisi par l'utilisateur
   const links = (slide.links || []).map((l) =>
     `<a class="settings-btn tuto-link" href="${l.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)}</a>`).join("");
+  const chips = (slide.chips || []).map((c) =>
+    `<button class="tuto-chip${c.on ? " on" : ""}" data-provider="${c.key}" aria-pressed="${c.on}">${escapeHtml(c.label)}</button>`).join("");
+  const install = slide.install ? `<span class="tuto-install">${installSteps()}</span>` : "";
+  const steps = (slide.steps || []).map((t) => `<li>${richText(t)}</li>`).join("");
   return `<div class="tuto-panel">`
     + (slide.icon ? `<div class="tuto-icon"><svg class="ico"><use href="#${slide.icon}"/></svg></div>` : "")
     + (slide.mock ? `<div class="tuto-mock">${slide.mock}</div>` : "")
     + `<h2>${escapeHtml(slide.title)}</h2>`
-    + `<p>${escapeHtml(slide.text)}${slide.install ? `<span class="tuto-install">${installSteps()}</span>` : ""}</p>`
+    + (slide.text ? `<p>${escapeHtml(slide.text)}${install}</p>` : "")
+    + (chips ? `<div class="tuto-chips">${chips}</div>` : "")
+    + (steps ? `<ol class="tuto-steps">${steps}</ol>` : "")
     + (links ? `<div class="tuto-links">${links}</div>` : "")
+    + (slide.note ? `<p class="tuto-note">${escapeHtml(slide.note)}</p>` : "")
     + (slide.install && installPrompt && !isInstalled() ? `<button class="settings-btn tuto-install-btn">Installer l'appli</button>` : "")
     + `</div>`;
 }
@@ -313,7 +367,16 @@ function setupOnboarding() {
   setupTutoSwipe();
   $("tuto-skip").addEventListener("click", closeTuto);
   $("btn-ics-help").addEventListener("click", () => { $("ics-editor").close(); openIcsGuide(); });
-  $("tuto-track").addEventListener("click", (e) => { if (e.target.closest(".tuto-install-btn")) installApp(); });
+  $("tuto-track").addEventListener("click", (e) => {
+    if (e.target.closest(".tuto-install-btn")) installApp();
+    // Choix de la messagerie : on remplace les pages du guide et on reste sur la page de choix
+    const chip = e.target.closest(".tuto-chip");
+    if (chip && ICS_PROVIDERS[chip.dataset.provider]) {
+      icsProvider = chip.dataset.provider;
+      tuto.slides = icsSlides(icsProvider);
+      renderTuto(0);
+    }
+  });
   $("btn-start-hide").addEventListener("click", () => { writeStorage("startHidden", true); renderStartSteps(); });
   $("btn-help").addEventListener("click", () => showHelp());
   $("btn-help-back").addEventListener("click", () => showView("settings"));

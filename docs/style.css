@@ -970,3 +970,18 @@ input.switch:checked { background: var(--brand); }
 .tuto-viewport { overflow: hidden; margin: 0 -22px; }
 .tuto-track { display: flex; align-items: flex-start; will-change: transform; }
 .tuto-panel { flex: 0 0 100%; box-sizing: border-box; padding: 0 22px; text-align: center; }
+
+/* Guide : liste d'étapes numérotées, choix de la messagerie */
+.tuto-steps { margin: 0 auto; padding: 0; max-width: 340px; text-align: left; list-style: none; counter-reset: step; }
+.tuto-steps li { counter-increment: step; position: relative; padding: 0 0 9px 32px; color: var(--muted); line-height: 1.45; font-size: 14.5px; }
+.tuto-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+[data-theme="dark"] .tuto-steps li::before { background: var(--sand); color: var(--brand); }
+.tuto-steps b { color: var(--fg); }
+.tuto-note { margin-top: 4px !important; font-size: 13px; }
+.tuto-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.tuto-chip { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--page); color: var(--fg);
+  font: inherit; font-size: 14px; cursor: pointer; }
+.tuto-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+[data-theme="dark"] .tuto-chip.on { background: var(--sand); border-color: var(--sand); color: var(--brand); }
+.tuto-panel .tuto-links { margin-bottom: 4px; }
