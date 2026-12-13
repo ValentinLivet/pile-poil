@@ -74,6 +74,17 @@ async function computeAlerts(now) {
       if (move.type === "go" && move.time <= now) continue;
       let bus = null;
       try { bus = await busForMove(move, now); } catch { /* horaires indisponibles */ }
+      // Aucun bus n'arrive à temps : on prévient une fois, 1 h avant la limite, pour prévoir autre chose
+      if (bus && bus.none && move.type === "go") {
+        const at = move.time.getTime() - (60 + schedule.early) * 60000;
+        if (at > now.getTime()) {
+          list.push({ at: Math.floor(at / 60000) * 60000,
+            title: `Aucun bus ne t'amène à l'heure · ${move.event.title} à ${move.event.start}`,
+            body: "Prévois un autre moyen (vélo, voiture…) : l'appli peut te proposer un itinéraire.",
+            tag: `none-${dateKey(day)}-${move.event.tripId}-${move.event.side}` });
+        }
+        continue;
+      }
       if (!bus || bus.none || bus.leave <= now) continue;
       const route = state.routesById[bus.routeId];
       const line = route ? `bus ${route.short}` : "bus";
@@ -86,6 +97,14 @@ async function computeAlerts(now) {
         tag: `${move.type}-${dateKey(day)}-${move.event.tripId}-${move.event.side}`,
       });
     }
+  }
+  // Rappel si l'appli n'est pas rouverte : les alertes ne sont préparées que pour 7 jours. Chaque ouverture
+  // repousse ce rappel ; il ne part donc que si on n'a pas ouvert l'appli depuis 6 jours.
+  if (schedule.list.length || ics.sources.length) {
+    const remind = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ALERT_DAYS - 1, 19, 0);
+    list.push({ at: remind.getTime(), reminder: true, tag: "reminder",
+      title: "Pile Poil : ouvre l'appli une seconde",
+      body: "Pour préparer tes alertes de départ de la semaine prochaine." });
   }
   return list.sort((a, b) => a.at - b.at);
 }
@@ -120,7 +139,8 @@ async function syncAlerts(force = false) {
       // Le service worker a besoin de l'adresse du serveur et de l'identifiant pour lire les alertes
       const cache = await caches.open(PUSH_CONFIG_CACHE);
       await cache.put("push-config", new Response(JSON.stringify({ api: ALERTS_API, ...pushIdentity() })));
-      writeStorage("alertSync", { at: Date.now(), count: list.length, next: list.length ? list[0].at : null });
+      const real = list.filter((a) => !a.reminder); // le rappel ne compte pas comme une alerte de départ
+      writeStorage("alertSync", { at: Date.now(), count: real.length, next: real.length ? real[0].at : null });
       setAlertsStatus(describeSync());
     } catch (err) {
       setAlertsStatus(`Serveur d'alertes injoignable (${err.message}) : nouvel essai à la prochaine ouverture`);
