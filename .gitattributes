@@ -1,0 +1,3 @@
+# Bibliothèques copiées telles quelles depuis npm : jamais de conversion des fins de ligne,
+# sinon leur empreinte d'intégrité (SRI, dans index.html) ne correspondrait plus et la carte ne chargerait pas
+docs/vendor/** -text

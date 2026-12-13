@@ -17,7 +17,9 @@ Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfig
   donc pas de backend FastAPI. Si Optymo bloque un jour ce CORS : ajouter un petit proxy Cloudflare Worker (gratuit).
 - Front : site statique HTML/CSS/JavaScript simple, sans outil de build (pas de Vite, pas de framework),
   dans le dossier `docs/`. Carte Leaflet + MapLibre (fond vectoriel OpenFreeMap), bibliothèques hébergées dans `docs/vendor/`
-  (copiées depuis npm, empreintes vérifiées ; version dans le nom du dossier).
+  (copiées depuis npm, empreintes vérifiées ; version dans le nom du dossier). Changer de version : nouveau dossier
+  docs/vendor/<nom>-<version> (npm pack), empreinte SRI dans index.html, liste APP_SHELL de sw.js (+ nom du cache).
+  .gitattributes interdit toute conversion des fins de ligne dans docs/vendor (sinon SRI faux = appli bloquée).
 - Hébergement : GitHub Pages (gratuit), servi depuis le dossier `docs/` de la branche `main`.
   Dépôt public : https://github.com/ValentinLivet/pile-poil
   Site en ligne : https://valentinlivet.github.io/pile-poil/ (mis à jour ~1 min après chaque `git push`)
