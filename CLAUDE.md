@@ -266,6 +266,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Tuto : glisser du doigt (touchstart/touchend, pas de fermeture en glissant sur la dernière page), bouton
   Précédent, « Passer » en haut à droite ; bouton Installer réaffiché si beforeinstallprompt arrive pendant le tuto ;
   iPhone : installer AVANT de créer ses trajets (données Safari non partagées avec l'appli installée).
+- Aide « Importer mon agenda avec un lien (.ics) » (#help-ics) : pas à pas Outlook / Google / ENT, envoi du lien au
+  téléphone, import dans l'appli ; bouton « Comment trouver le lien ? » dans la fenêtre d'import (ferme la fenêtre, ouvre l'aide).
 
 ## Reste à faire (noté le 2026-12-13, alertes validées sur le téléphone)
 ### Limites actuelles des alertes

@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=83"></script>
+  <script src="js/00-theme.js?v=84"></script>
   <title>Pile Poil · bus de Belfort en temps réel</title>
   <meta name="description" content="Les bus Optymo de Belfort en temps réel : carte, horaires, trajets avec l'heure pour partir pile à l'heure, et alertes de départ. Gratuit, sans compte.">
   <!-- Aperçu quand on partage le lien (messageries, réseaux) -->
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=51">
+  <link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -262,7 +262,8 @@
       <button id="btn-cancel-ics" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
     </div>
     <div id="ics-step-source">
-      <p class="editor-hint">Ton ENT, Outlook ou Google Agenda peuvent exporter ton emploi du temps au format <b>.ics</b>.</p>
+      <p class="editor-hint">Ton ENT, Outlook ou Google Agenda peuvent exporter ton emploi du temps au format <b>.ics</b>.
+        <button id="btn-ics-help" class="link-btn inline-link" type="button">Comment trouver le lien ?</button></p>
       <label class="sched-label">Lien d'abonnement <small>(conseillé : mis à jour tout seul chaque jour)</small></label>
       <div class="ics-url-row">
         <input id="ics-url" aria-label="Lien d'abonnement du calendrier" type="url" placeholder="https://… ou webcal://…" autocomplete="off">
@@ -416,16 +417,42 @@
         <p>Écran <b>Trajet</b> › <b>Mon emploi du temps</b> (ou Réglages › Mes trajets › Mon emploi du temps).</p>
         <p><b>À la main</b> : « + Ajouter un horaire », avec les jours, les heures et la répétition (chaque semaine,
           1 semaine sur 2…). « Dupliquer » crée vite un horaire voisin.</p>
-        <p><b>Depuis ton agenda</b> : « Importer (.ics) ». Le mieux est un <b>lien d'abonnement</b>, mis à jour tout seul chaque jour :</p>
-        <ul>
-          <li><b>Outlook</b> (sur outlook.com ou outlook.office.com, pas l'appli) : Paramètres › Calendrier › Calendriers
-            partagés › Publier un calendrier › choisis le calendrier et « titres et emplacements » › Publier › copie le lien ICS.</li>
-          <li><b>Google Agenda</b> (sur ordinateur) : Paramètres de l'agenda › « Adresse secrète au format iCal ».</li>
-          <li><b>ENT de l'école</b> : cherche « Exporter », « S'abonner » ou « iCal » dans l'emploi du temps.</li>
-        </ul>
+        <p><b>Depuis ton agenda</b> : « Importer (.ics) ». Le mieux est un <b>lien d'abonnement</b>, mis à jour tout seul
+          chaque jour. Le tutoriel juste en dessous explique comment le trouver.</p>
         <p>Les journées entières (vacances, fériés) sont ignorées : pas de cours, pas d'alerte.</p>
         <p><b>Vacances</b> : « Pas de cours cette semaine », ou une période (du … au …), en bas de l'écran
           Mon emploi du temps. Ces jours-là, aucune alerte.</p>
+      </details>
+
+      <details id="help-ics" class="card">
+        <summary>Importer mon agenda avec un lien (.ics)</summary>
+        <p>Un <b>lien d'abonnement</b> (ou lien « iCal », « .ics ») est l'adresse de ton agenda. Tu le colles une fois dans
+          l'appli, et ton emploi du temps se met à jour tout seul chaque jour : plus rien à ressaisir quand il change.</p>
+        <p><b>1. Trouve le lien</b>, le plus simple étant de le faire sur un ordinateur :</p>
+        <ul>
+          <li><b>Outlook</b> (sur outlook.office.com ou outlook.live.com, pas dans l'appli) : roue dentée › <b>Calendrier</b> ›
+            <b>Calendriers partagés</b> › « Publier un calendrier » › choisis ton calendrier et « Peut afficher les titres et
+            les emplacements » › <b>Publier</b> › copie le lien <b>ICS</b> (pas le lien HTML).</li>
+          <li><b>Google Agenda</b> (sur ordinateur, pas dans l'appli) : roue dentée › <b>Paramètres</b> › ton calendrier, dans
+            la colonne de gauche › « Intégrer l'agenda » › copie l'<b>adresse secrète au format iCal</b>.</li>
+          <li><b>ENT ou site de l'école</b> : dans ton emploi du temps, cherche « Exporter », « S'abonner », « iCal » ou
+            « .ics ». Prends le lien d'abonnement s'il y en a un ; sinon, télécharge le fichier .ics.</li>
+        </ul>
+        <p><b>2. Envoie-le sur ton téléphone</b> : par e-mail ou par message à toi-même, puis appuie longuement sur le
+          lien et choisis « Copier ».</p>
+        <p><b>3. Importe-le dans l'appli</b> :</p>
+        <ul>
+          <li>Écran <b>Trajet</b> › <b>Mon emploi du temps</b> › <b>Importer (.ics)</b>.</li>
+          <li>Colle le lien dans « Lien d'abonnement » (il peut commencer par https:// ou webcal://), puis <b>Importer</b>.</li>
+          <li>Choisis le <b>trajet</b> et le <b>lieu</b> où ont lieu les cours (il faut avoir créé un trajet avant), une couleur,
+            et décoche les cours qui ne te concernent pas.</li>
+          <li><b>Enregistre</b>. Tes cours apparaissent dans l'emploi du temps et les alertes en tiennent compte.</li>
+        </ul>
+        <p><b>Un fichier .ics</b> à la place ? Dans la même fenêtre, choisis-le sous « ou un fichier .ics ». Il n'est pas
+          mis à jour tout seul : refais l'import quand ton emploi du temps change.</p>
+        <p><b>Bon à savoir</b> : ce lien donne accès à ton agenda, ne le partage pas. Il reste dans ton téléphone ; l'appli
+          le télécharge via son serveur, qui ne garde rien. Les journées entières (vacances, fériés) sont ignorées. Pour
+          arrêter la synchronisation : touche le calendrier importé, puis <b>Supprimer</b>.</p>
       </details>
 
       <details class="card">
@@ -738,21 +765,21 @@
   <script src="vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=83"></script>
-  <script src="js/02-lines-stops.js?v=83"></script>
-  <script src="js/03-stop-sheet.js?v=83"></script>
-  <script src="js/04-traffic.js?v=83"></script>
-  <script src="js/05-ui.js?v=83"></script>
-  <script src="js/06-buses.js?v=83"></script>
-  <script src="js/07-sharing.js?v=83"></script>
-  <script src="js/08-predictions.js?v=83"></script>
-  <script src="js/09-trip.js?v=83"></script>
-  <script src="js/09b-planner.js?v=83"></script>
-  <script src="js/09c-schedule.js?v=83"></script>
-  <script src="js/09d-alerts.js?v=83"></script>
-  <script src="js/09e-ics.js?v=83"></script>
-  <script src="js/09f-onboarding.js?v=83"></script>
-  <script src="js/09g-backup.js?v=83"></script>
-  <script src="js/10-main.js?v=83"></script>
+  <script src="js/01-base.js?v=84"></script>
+  <script src="js/02-lines-stops.js?v=84"></script>
+  <script src="js/03-stop-sheet.js?v=84"></script>
+  <script src="js/04-traffic.js?v=84"></script>
+  <script src="js/05-ui.js?v=84"></script>
+  <script src="js/06-buses.js?v=84"></script>
+  <script src="js/07-sharing.js?v=84"></script>
+  <script src="js/08-predictions.js?v=84"></script>
+  <script src="js/09-trip.js?v=84"></script>
+  <script src="js/09b-planner.js?v=84"></script>
+  <script src="js/09c-schedule.js?v=84"></script>
+  <script src="js/09d-alerts.js?v=84"></script>
+  <script src="js/09e-ics.js?v=84"></script>
+  <script src="js/09f-onboarding.js?v=84"></script>
+  <script src="js/09g-backup.js?v=84"></script>
+  <script src="js/10-main.js?v=84"></script>
 </body>
 </html>

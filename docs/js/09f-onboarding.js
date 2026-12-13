@@ -234,6 +234,7 @@ function setupOnboarding() {
   $("tuto-prev").addEventListener("click", () => tutoGo(-1));
   setupTutoSwipe();
   $("tuto-skip").addEventListener("click", closeTuto);
+  $("btn-ics-help").addEventListener("click", () => { $("ics-editor").close(); showHelp("help-ics"); });
   $("tuto-install").addEventListener("click", installApp);
   $("btn-start-hide").addEventListener("click", () => { writeStorage("startHidden", true); renderStartSteps(); });
   $("btn-help").addEventListener("click", () => showHelp());
