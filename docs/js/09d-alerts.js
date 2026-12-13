@@ -111,6 +111,9 @@ async function computeAlerts(now) {
       if (!bus || bus.none || bus.leave <= now) continue;
       const route = state.routesById[bus.routeId];
       const line = route ? `bus ${route.short}` : "bus";
+      // Avec correspondance : « bus 3 puis 23 (changement à République) »
+      const lines = bus.legs ? `bus ${bus.legs.map((l) => state.routesById[l.routeId]?.short || "?").join(" puis ")}` : line;
+      const via = bus.legs ? ` (${tripVia(bus)})` : "";
       const path = await busCheck(bus);
       const check = path && {
         ...path, dep: bus.scheduled.getTime(), walk: bus.from.walk * 60000, before, kind: move.type,
@@ -122,7 +125,7 @@ async function computeAlerts(now) {
         title: move.type === "go"
           ? `Pars avant ${formatTime(bus.leave)} · ${move.event.title} à ${move.event.start}`
           : `Pars avant ${formatTime(bus.leave)} pour rentrer`,
-        body: `${line} à ${formatTime(bus.departure)} à l'arrêt ${stopById(bus.from.stop).name}, arrivée à ${formatTime(bus.arrival)}`,
+        body: `${lines} à ${formatTime(bus.departure)} à l'arrêt ${stopById(bus.from.stop).name}, arrivée à ${formatTime(bus.arrival)}${via}`,
         tag: `${move.type}-${dateKey(day)}-${move.event.tripId}-${move.event.side}`,
       });
     }

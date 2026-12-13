@@ -139,14 +139,19 @@ async function busForMove(move, now) {
     // Dernier bus qui arrive assez tôt : arrivée à l'arrêt + marche jusqu'au lieu + avance voulue <= début
     const deadline = move.time.getTime() - (schedule.early + p.here.walk) * 60000;
     const ref = new Date(Math.max(now.getTime(), move.time.getTime() - 3 * 3600000));
-    const trips = await findTrips(p.other.stop, p.here.stop, ref);
-    const ok = trips.filter((t) => t.arrival.getTime() <= deadline && t.departure.getTime() - p.other.walk * 60000 >= now.getTime() - 60000);
+    const fits = (t) => t.arrival.getTime() <= deadline && t.departure.getTime() - p.other.walk * 60000 >= now.getTime() - 60000;
+    let ok = (await findTrips(p.other.stop, p.here.stop, ref)).filter(fits);
+    // Pas de bus direct : itinéraires avec correspondance qui partent dans les 2 h avant l'heure limite d'arrivée
+    if (!ok.length) {
+      const from = new Date(Math.max(now.getTime(), deadline - 110 * 60000));
+      ok = (await transferTrips(p.other.stop, p.here.stop, from)).filter(fits).sort((a, b) => a.departure - b.departure);
+    }
     const t = ok[ok.length - 1];
     return t ? { ...t, leave: new Date(t.departure - p.other.walk * 60000), from: p.other, to: p.here } : { none: true, from: p.other, to: p.here };
   }
   // Retour : premier bus qu'on peut attraper en partant à la fin
   const ready = new Date(Math.max(move.time.getTime() + p.here.walk * 60000, now.getTime()));
-  const trips = await findTrips(p.here.stop, p.other.stop, ready);
+  const trips = await tripBuses(p.here.stop, p.other.stop, ready); // avec correspondance si pas de direct
   const t = trips.find((x) => x.departure >= ready);
   return t ? { ...t, leave: new Date(t.departure - p.here.walk * 60000), from: p.here, to: p.other } : { none: true, from: p.here, to: p.other };
 }
@@ -185,7 +190,7 @@ async function renderScheduleCard() {
       const leaveIn = minutesBetween(bus.leave, now);
       detail = `<span class="sched-leave">Pars de ${escapeHtml(bus.from.name)} avant <b>${formatTime(bus.leave)}</b>
         ${leaveIn >= 0 && leaveIn < 12 * 60 ? `<em>${countdown(leaveIn)}</em>` : ""}</span>
-        <small>${badgeHtml(state.routesById[bus.routeId])} ${formatTime(bus.departure)} → ${formatTime(bus.arrival)}
+        <small>${tripBadges(bus)} ${formatTime(bus.departure)} → ${formatTime(bus.arrival)}${bus.legs ? ` · ${tripVia(bus)}` : ""}
         · arrivée ${escapeHtml(bus.to.name)}${bus.delay === null ? "" : " · temps réel"}</small>`;
     }
     return `<li class="sched-move" style="--c:${m.event.color}">

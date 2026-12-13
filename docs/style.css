@@ -903,3 +903,8 @@ input.switch:checked { background: var(--brand); }
 #feedback-contact { width: 100%; box-sizing: border-box; }
 #feedback-form[hidden], #feedback-done[hidden] { display: none; }
 .feedback-done { font-weight: 700; color: var(--ok); text-align: center; padding: 20px 0; }
+
+/* Trajets avec correspondance : pastilles « 3 › 23 » */
+.trip-badges { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.leg-sep { color: var(--muted); font-weight: 700; margin: 0 2px; }
+.leave-bus .leg-sep { color: inherit; opacity: .7; }

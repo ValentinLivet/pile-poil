@@ -414,9 +414,10 @@ function legTime(entry, index) {
   return serviceTime(entry.day, entry.trip.times[index][1] + delay);
 }
 
-async function busJourneys(from, to, when) {
-  const startQuays = quaysNear(from, PLAN.walkMax);
-  const endQuays = quaysNear(to, PLAN.walkMax);
+// radius : distance de marche max autour du départ et de l'arrivée (plus petite pour un trajet entre deux arrêts)
+async function busJourneys(from, to, when, radius = PLAN.walkMax) {
+  const startQuays = quaysNear(from, radius);
+  const endQuays = quaysNear(to, radius);
   if (!startQuays.length || !endQuays.length) return [];
   const startWalk = new Map(startQuays.map((q) => [q.quayId, q]));
   const endWalk = new Map(endQuays.map((q) => [q.quayId, q]));
@@ -592,9 +593,9 @@ function footpathMap() {
   return footpaths;
 }
 
-async function twoTransferJourneys(from, to, when) {
-  const startQuays = quaysNear(from, PLAN.walkMax);
-  const endQuays = quaysNear(to, PLAN.walkMax);
+async function twoTransferJourneys(from, to, when, radius = PLAN.walkMax) {
+  const startQuays = quaysNear(from, radius);
+  const endQuays = quaysNear(to, radius);
   if (!startQuays.length || !endQuays.length) return [];
   const routes = (await Promise.allSettled(state.routes.map((r) => ensureRouteTrips(r.id))))
     .filter((r) => r.status === "fulfilled").map((r) => r.value);
@@ -709,6 +710,8 @@ function busLeg(entry, from, to, depart, arrive) {
   const stops = trip.times.slice(from, to + 1).map(([index]) => route.stops[index]);
   return {
     type: "bus", routeId: route.routeId, headsign: trip.headsign, depart, arrive,
+    // Voyage, quai de montée et heure prévue (sans retard) : pour les trajets et les alertes avec correspondance
+    tripId: trip.tripId, fromQuay: stops[0].id, scheduled: serviceTime(entry.day, trip.times[from][1]),
     live: liveDelay(trip.tripId, entry.offset) !== null,
     fromName: stops[0].name, toName: stops[stops.length - 1].name, stopsCount: stops.length - 1,
     stopsPath: stops.map((s) => [s.y / LAT_M, s.x / LON_M]),

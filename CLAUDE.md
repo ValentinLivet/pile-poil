@@ -268,5 +268,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   pour changer de téléphone sans compte ni serveur. Plus tard si besoin : synchro sans compte par code/QR,
   données chiffrées dans le téléphone. Pas de vrais comptes (RGPD, friction) tant que l'appli reste entre amis.
 - Analyse des données du collecteur vers le 9 janvier 2027 (affiner les prédictions de retard).
-- Partage aux amis : FAIT (tuto, aide, signalement). Reste : emploi du temps relié aux trajets avec correspondance.
+- Partage aux amis : FAIT (tuto, aide, signalement).
+- Trajets avec correspondance : FAIT (tripBuses/transferTrips dans 09-trip.js, réutilise busJourneys et
+  twoTransferJourneys avec un rayon de 150 m, arrêts exacts). Limite : le retard en direct des alertes ne suit
+  que le 1er bus ; une correspondance ratée n'est pas détectée.
 - GTFS : surveiller l'expiration (la tâche hebdomadaire propose la mise à jour).

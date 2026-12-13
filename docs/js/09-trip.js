@@ -132,6 +132,57 @@ async function findTrips(fromId, toId, now) {
   return trips;
 }
 
+// Bus d'un trajet : directs (même bus de bout en bout) ; s'il n'y en a pas dans les 90 prochaines minutes,
+// on ajoute les trajets avec 1 ou 2 correspondances (calcul de l'itinéraire, 09b-planner.js).
+// Même format que findTrips, plus legs (les bus successifs) et transfers.
+const TRIP_TRANSFER_RADIUS = 150; // m : seulement les quais de l'arrêt choisi (et ceux juste en face)
+
+async function tripBuses(fromId, toId, now) {
+  const direct = await findTrips(fromId, toId, now);
+  if (direct.some((t) => t.departure - now < 90 * 60000)) return direct;
+  let withTransfers = [];
+  try { withTransfers = await transferTrips(fromId, toId, now); } catch (err) { console.warn("Correspondances :", err); }
+  return [...direct, ...withTransfers].sort((a, b) => a.departure - b.departure);
+}
+
+async function transferTrips(fromId, toId, now) {
+  const a = stopById(fromId);
+  const b = stopById(toId);
+  if (!a || !b || a === b) return [];
+  const [one, two] = await Promise.all([busJourneys(a, b, now, TRIP_TRANSFER_RADIUS),
+    twoTransferJourneys(a, b, now, TRIP_TRANSFER_RADIUS)]);
+  // On ne garde que ceux qui partent bien de l'arrêt du trajet et arrivent au bon arrêt (pas un arrêt voisin)
+  const busLegs = (j) => j.legs.filter((l) => l.type === "bus");
+  const exact = [...one, ...two].filter((j) => {
+    const legs = busLegs(j);
+    return legs.length > 1 && legs[0].fromName === a.name && legs[legs.length - 1].toName === b.name;
+  });
+  return pickBusJourneys(exact).map((j) => {
+    const legs = busLegs(j);
+    const first = legs[0];
+    const last = legs[legs.length - 1];
+    return {
+      departure: first.depart, scheduled: first.scheduled, arrival: last.arrive,
+      delay: first.live ? (first.depart - first.scheduled) / 1000 : null,
+      routeId: first.routeId, headsign: first.headsign, tripId: first.tripId, quayId: first.fromQuay,
+      legs, transfers: legs.length - 1,
+    };
+  });
+}
+
+// Pastilles des lignes d'un trajet : « 3 » ou « 3 › 23 »
+function tripBadges(t) {
+  const legs = t.legs || [{ routeId: t.routeId }];
+  return legs.map((l) => badgeHtml(state.routesById[l.routeId])).join(`<span class="leg-sep">›</span>`);
+}
+
+// « → Gare TGV » ou « changement à République »
+function tripVia(t) {
+  if (!t.legs) return `→ ${escapeHtml(t.headsign)}`;
+  const changes = t.legs.slice(0, -1).map((l) => escapeHtml(l.toName));
+  return `changement à ${changes.join(" puis ")}`;
+}
+
 // "annoncé 14:37 · +3 min" ou "horaire théorique"
 function tripDelayHtml(t) {
   if (t.delay === null) return `<span class="theoretical">horaire théorique</span>`;
@@ -199,7 +250,7 @@ async function renderTrip() {
   const now = new Date();
   let trips;
   try {
-    trips = await findTrips(fromId, toId, now);
+    trips = await tripBuses(fromId, toId, now);
   } catch (err) {
     console.error(err);
     $("trip-main").innerHTML = `<p class="leave leave-label">Impossible de charger les horaires.</p>`;
@@ -218,7 +269,7 @@ async function renderTrip() {
   if (!next) {
     $("trip-main").innerHTML = `<p class="leave leave-label">${trips.length || fromId === toId
       ? "Aucun bus prévu d'ici demain."
-      : "Aucun bus direct entre ces deux arrêts (sans changement)."}</p>`;
+      : "Aucun bus entre ces deux arrêts, même avec correspondance."}</p>`;
     $("trip-list").innerHTML = "";
     return;
   }
@@ -231,8 +282,8 @@ async function renderTrip() {
       <div class="leave-time">${formatTime(next.leave)}</div>
       <span class="leave-chip">${urgent ? "Pars maintenant !" : countdown(leaveIn)}</span>
       <div class="leave-bus">
-        ${badgeHtml(state.routesById[next.routeId])}
-        <span>→ ${escapeHtml(next.headsign)}</span>
+        ${tripBadges(next)}
+        <span>${tripVia(next)}</span>
       </div>
       <div class="leave-detail">
         Bus à <strong>${formatTime(next.departure)}</strong> à ${fromName}
@@ -251,11 +302,11 @@ async function renderTrip() {
     const li = document.createElement("li");
     li.className = late ? "late" : "";
     li.innerHTML = `
-      ${badgeHtml(state.routesById[t.routeId])}
+      <span class="trip-badges">${tripBadges(t)}</span>
       <span class="trip-times">
         <strong class="${t.delay === null ? "" : `live ${delayClass(t.delay)}`}">${formatTime(t.departure)}</strong>
         → ${formatTime(t.arrival)}
-        <small>${late ? "trop tard sauf en courant" : `partir avant ${formatTime(t.leave)}`}
+        <small>${t.legs ? `${tripVia(t)} · ` : ""}${late ? "trop tard sauf en courant" : `partir avant ${formatTime(t.leave)}`}
           · ${tripDelayHtml(t)}</small>
       </span>
       <span class="trip-in">${countdown(minutesBetween(t.departure, now))}</span>`;
