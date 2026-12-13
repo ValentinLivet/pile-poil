@@ -3,7 +3,7 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "pile-poil-v12";
+const CACHE = "pile-poil-v13";
 const PUSH_CONFIG = "pile-poil-push"; // adresse du serveur d'alertes + identifiant (écrit par js/09d-alerts.js)
 
 // Fichiers indispensables, téléchargés dès l'installation
@@ -12,6 +12,7 @@ const APP_SHELL = [
   "index.html",
   "manifest.webmanifest?v=5",
   "icons/icon-192.png",
+  "icons/badge-96.png",
   "icons/logo.svg",
   "data/routes.json",
   "data/stops.json",
@@ -124,7 +125,7 @@ self.addEventListener("push", (event) => {
       list = [{ title: "Pile Poil", body: "C'est bientôt l'heure de partir : ouvre l'appli pour voir ton bus.", tag: "pile-poil" }];
     }
     await Promise.all(list.map((a) => self.registration.showNotification(a.title, {
-      body: a.body, tag: a.tag, renotify: true, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+      body: a.body, tag: a.tag, renotify: true, icon: "icons/icon-192.png", badge: "icons/badge-96.png",
       timestamp: a.at || Date.now(), data: { url: "./?view=trip" },
     })));
   })());
