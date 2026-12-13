@@ -263,6 +263,9 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   aperçu de lien (Open Graph), noscript, aria-pressed sur les boutons à deux états (setOn), libellés des champs,
   avertissements MapLibre supprimés (style : coalesce sur rank/ref_length ; icônes manquantes = image vide).
 - README.md public (présentation, vie privée, architecture, licences).
+- Tuto : glisser du doigt (touchstart/touchend, pas de fermeture en glissant sur la dernière page), bouton
+  Précédent, « Passer » en haut à droite ; bouton Installer réaffiché si beforeinstallprompt arrive pendant le tuto ;
+  iPhone : installer AVANT de créer ses trajets (données Safari non partagées avec l'appli installée).
 
 ## Reste à faire (noté le 2026-12-13, alertes validées sur le téléphone)
 ### Limites actuelles des alertes

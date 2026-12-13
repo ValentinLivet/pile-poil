@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=82"></script>
+  <script src="js/00-theme.js?v=83"></script>
   <title>Pile Poil · bus de Belfort en temps réel</title>
   <meta name="description" content="Les bus Optymo de Belfort en temps réel : carte, horaires, trajets avec l'heure pour partir pile à l'heure, et alertes de départ. Gratuit, sans compte.">
   <!-- Aperçu quand on partage le lien (messageries, réseaux) -->
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=50">
+  <link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -220,6 +220,7 @@
   <!-- Mini tuto (première ouverture, ou Aide › Revoir le tutoriel) -->
   <div id="tuto" class="tuto" hidden role="dialog" aria-modal="true" aria-labelledby="tuto-title">
     <div class="tuto-card">
+      <button id="tuto-skip" class="link-btn tuto-skip">Passer</button>
       <div id="tuto-body" class="tuto-body">
         <div id="tuto-icon" class="tuto-icon"></div>
         <h2 id="tuto-title"></h2>
@@ -228,7 +229,7 @@
       </div>
       <div id="tuto-dots" class="tuto-dots"></div>
       <div class="tuto-actions">
-        <button id="tuto-skip" class="link-btn">Passer</button>
+        <button id="tuto-prev" class="settings-btn ghost" hidden>Précédent</button>
         <button id="tuto-next" class="trip-empty-btn">Suivant</button>
       </div>
     </div>
@@ -737,21 +738,21 @@
   <script src="vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=82"></script>
-  <script src="js/02-lines-stops.js?v=82"></script>
-  <script src="js/03-stop-sheet.js?v=82"></script>
-  <script src="js/04-traffic.js?v=82"></script>
-  <script src="js/05-ui.js?v=82"></script>
-  <script src="js/06-buses.js?v=82"></script>
-  <script src="js/07-sharing.js?v=82"></script>
-  <script src="js/08-predictions.js?v=82"></script>
-  <script src="js/09-trip.js?v=82"></script>
-  <script src="js/09b-planner.js?v=82"></script>
-  <script src="js/09c-schedule.js?v=82"></script>
-  <script src="js/09d-alerts.js?v=82"></script>
-  <script src="js/09e-ics.js?v=82"></script>
-  <script src="js/09f-onboarding.js?v=82"></script>
-  <script src="js/09g-backup.js?v=82"></script>
-  <script src="js/10-main.js?v=82"></script>
+  <script src="js/01-base.js?v=83"></script>
+  <script src="js/02-lines-stops.js?v=83"></script>
+  <script src="js/03-stop-sheet.js?v=83"></script>
+  <script src="js/04-traffic.js?v=83"></script>
+  <script src="js/05-ui.js?v=83"></script>
+  <script src="js/06-buses.js?v=83"></script>
+  <script src="js/07-sharing.js?v=83"></script>
+  <script src="js/08-predictions.js?v=83"></script>
+  <script src="js/09-trip.js?v=83"></script>
+  <script src="js/09b-planner.js?v=83"></script>
+  <script src="js/09c-schedule.js?v=83"></script>
+  <script src="js/09d-alerts.js?v=83"></script>
+  <script src="js/09e-ics.js?v=83"></script>
+  <script src="js/09f-onboarding.js?v=83"></script>
+  <script src="js/09g-backup.js?v=83"></script>
+  <script src="js/10-main.js?v=83"></script>
 </body>
 </html>

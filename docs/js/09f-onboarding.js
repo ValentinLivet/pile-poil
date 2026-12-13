@@ -15,6 +15,8 @@ window.addEventListener("beforeinstallprompt", (event) => {
   installPrompt = event;
   $("install-row").hidden = false;
   renderStartSteps();
+  // Chrome peut donner l'autorisation quelques secondes après l'ouverture : on affiche alors le bouton du tuto
+  if (!$("tuto").hidden) renderTuto(0);
 });
 window.addEventListener("appinstalled", () => {
   writeStorage("installed", true);
@@ -39,7 +41,8 @@ function installSteps() {
   if (isInstalled()) return "L'appli est déjà installée sur cet appareil.";
   if (platform() === "ios") {
     return "Dans <b>Safari</b> : touche le bouton <b>Partager</b> (le carré avec une flèche vers le haut), puis "
-      + "<b>Sur l'écran d'accueil</b>. Sur iPhone, les alertes ne marchent qu'avec l'appli installée.";
+      + "<b>Sur l'écran d'accueil</b>. Fais-le <b>avant</b> de créer tes trajets : sur iPhone, ce que tu fais dans "
+      + "Safari ne suit pas dans l'appli installée. Les alertes ne marchent aussi qu'avec l'appli installée.";
   }
   if (platform() === "android") {
     return "Dans <b>Chrome</b> : touche <b>⋮</b> en haut à droite, puis <b>Ajouter à l'écran d'accueil</b> "
@@ -76,7 +79,8 @@ const TUTO = [
 
 const tuto = { index: 0 };
 
-function renderTuto() {
+// direction : 1 = page suivante, -1 = page précédente, 0 = même page (pas d'animation)
+function renderTuto(direction = 1) {
   const slide = TUTO[tuto.index];
   const last = tuto.index === TUTO.length - 1;
   $("tuto-icon").innerHTML = `<svg class="ico"><use href="#${slide.icon}"/></svg>`;
@@ -87,10 +91,41 @@ function renderTuto() {
   $("tuto-dots").innerHTML = TUTO.map((_, i) => `<span class="${i === tuto.index ? "on" : ""}"></span>`).join("");
   $("tuto-next").textContent = last ? "C'est parti" : "Suivant";
   $("tuto-skip").hidden = last;
+  $("tuto-prev").hidden = tuto.index === 0;
+  if (!direction) return;
   const body = $("tuto-body");
-  body.classList.remove("tuto-anim");
+  body.classList.remove("tuto-anim", "tuto-anim-back");
   void body.offsetWidth; // relance l'animation d'entrée
-  body.classList.add("tuto-anim");
+  body.classList.add(direction > 0 ? "tuto-anim" : "tuto-anim-back");
+}
+
+// Page suivante (ou fin du tuto) / page précédente : boutons et glissement du doigt
+function tutoGo(step) {
+  const next = tuto.index + step;
+  if (next < 0) return;
+  if (next >= TUTO.length) { closeTuto(); return; }
+  tuto.index = next;
+  renderTuto(step);
+}
+
+function setupTutoSwipe() {
+  const card = $("tuto").querySelector(".tuto-card");
+  let start = null;
+  card.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    start = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  card.addEventListener("touchend", (e) => {
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    start = null;
+    // Geste surtout horizontal et assez long ; glisser vers la gauche = page suivante.
+    // Sur la dernière page, glisser ne ferme pas le tuto (il faut toucher « C'est parti »)
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0 && tuto.index < TUTO.length - 1) tutoGo(1);
+    else if (dx > 0) tutoGo(-1);
+  });
 }
 
 function openTuto() {
@@ -195,9 +230,9 @@ async function sendFeedback() {
 // ---------- Mise en place ----------
 
 function setupOnboarding() {
-  $("tuto-next").addEventListener("click", () => {
-    if (tuto.index < TUTO.length - 1) { tuto.index++; renderTuto(); } else closeTuto();
-  });
+  $("tuto-next").addEventListener("click", () => tutoGo(1));
+  $("tuto-prev").addEventListener("click", () => tutoGo(-1));
+  setupTutoSwipe();
   $("tuto-skip").addEventListener("click", closeTuto);
   $("tuto-install").addEventListener("click", installApp);
   $("btn-start-hide").addEventListener("click", () => { writeStorage("startHidden", true); renderStartSteps(); });
