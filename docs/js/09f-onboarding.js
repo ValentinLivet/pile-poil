@@ -120,30 +120,38 @@ function openIcsGuide() {
   $("tuto").hidden = false;
 }
 
-// direction : 1 = page suivante, -1 = page précédente, 0 = même page (pas d'animation)
-function renderTuto(direction = 1) {
-  const slides = tuto.slides;
-  const slide = slides[tuto.index];
-  const last = tuto.index === slides.length - 1;
-  $("tuto-icon").hidden = !slide.icon;
-  $("tuto-icon").innerHTML = slide.icon ? `<svg class="ico"><use href="#${slide.icon}"/></svg>` : "";
-  $("tuto-title").textContent = slide.title;
-  $("tuto-text").innerHTML = escapeHtml(slide.text)
-    + (slide.install ? `<span class="tuto-install">${installSteps()}</span>` : "");
+// Les pages sont posées côte à côte dans une « piste » qui glisse : en tirant avec le doigt, on voit la page voisine arriver.
+function tutoPanel(slide) {
   // Maquette et liens : du HTML écrit ici dans le code, jamais saisi par l'utilisateur
-  $("tuto-mock").innerHTML = slide.mock || "";
-  $("tuto-links").innerHTML = (slide.links || []).map((l) =>
+  const links = (slide.links || []).map((l) =>
     `<a class="settings-btn tuto-link" href="${l.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)}</a>`).join("");
-  $("tuto-install").hidden = !(slide.install && installPrompt && !isInstalled());
+  return `<div class="tuto-panel">`
+    + (slide.icon ? `<div class="tuto-icon"><svg class="ico"><use href="#${slide.icon}"/></svg></div>` : "")
+    + (slide.mock ? `<div class="tuto-mock">${slide.mock}</div>` : "")
+    + `<h2>${escapeHtml(slide.title)}</h2>`
+    + `<p>${escapeHtml(slide.text)}${slide.install ? `<span class="tuto-install">${installSteps()}</span>` : ""}</p>`
+    + (links ? `<div class="tuto-links">${links}</div>` : "")
+    + (slide.install && installPrompt && !isInstalled() ? `<button class="settings-btn tuto-install-btn">Installer l'appli</button>` : "")
+    + `</div>`;
+}
+
+// Place la piste sur la page courante ; dragPx = décalage du doigt en cours (0 sinon)
+function placeTutoTrack(dragPx = 0, animate = true) {
+  const track = $("tuto-track");
+  track.style.transition = animate ? "transform .3s ease-out" : "none";
+  track.style.transform = `translateX(calc(${-tuto.index * 100}% + ${dragPx}px))`;
+}
+
+// rebuild : reconstruit les pages (ouverture, ou installation devenue possible) ; sinon on ne fait que glisser
+function renderTuto(direction = 1, rebuild = true) {
+  const slides = tuto.slides;
+  const last = tuto.index === slides.length - 1;
+  if (direction === 0 || rebuild) $("tuto-track").innerHTML = slides.map(tutoPanel).join("");
   $("tuto-dots").innerHTML = slides.map((_, i) => `<span class="${i === tuto.index ? "on" : ""}"></span>`).join("");
   $("tuto-next").textContent = last ? tuto.lastLabel : "Suivant";
   $("tuto-skip").hidden = last;
   $("tuto-prev").hidden = tuto.index === 0;
-  if (!direction) return;
-  const body = $("tuto-body");
-  body.classList.remove("tuto-anim", "tuto-anim-back");
-  void body.offsetWidth; // relance l'animation d'entrée
-  body.classList.add(direction > 0 ? "tuto-anim" : "tuto-anim-back");
+  placeTutoTrack(0, !!direction && !rebuild);
 }
 
 // Page suivante (ou fin du tuto) / page précédente : boutons et glissement du doigt
@@ -152,27 +160,44 @@ function tutoGo(step) {
   if (next < 0) return;
   if (next >= tuto.slides.length) { closeTuto(); return; }
   tuto.index = next;
-  renderTuto(step);
+  renderTuto(step, false);
 }
 
 function setupTutoSwipe() {
   const card = $("tuto").querySelector(".tuto-card");
-  let start = null;
+  let start = null; // { x, y, locked : null | "h" | "v" }
+  const dragOffset = (dx) => {
+    // Aux deux bouts du tuto, la page résiste (on ne peut pas aller plus loin)
+    const blocked = (dx > 0 && tuto.index === 0) || (dx < 0 && tuto.index === tuto.slides.length - 1);
+    return blocked ? dx / 4 : dx;
+  };
   card.addEventListener("touchstart", (e) => {
     const t = e.touches[0];
-    start = { x: t.clientX, y: t.clientY };
+    start = { x: t.clientX, y: t.clientY, locked: null };
   }, { passive: true });
-  card.addEventListener("touchend", (e) => {
+  card.addEventListener("touchmove", (e) => {
     if (!start) return;
-    const t = e.changedTouches[0];
+    const t = e.touches[0];
     const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    // On décide du sens au premier mouvement : horizontal = on tire la page, vertical = on laisse le défilement
+    if (!start.locked && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) start.locked = Math.abs(dx) > Math.abs(dy) * 1.2 ? "h" : "v";
+    if (start.locked === "h") placeTutoTrack(dragOffset(dx), false);
+  }, { passive: true });
+  const end = (e) => {
+    if (!start) return;
+    const s = start;
     start = null;
-    // Geste surtout horizontal et assez long ; glisser vers la gauche = page suivante.
-    // Sur la dernière page, glisser ne ferme pas le tuto (il faut toucher « C'est parti »)
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    if (dx < 0 && tuto.index < tuto.slides.length - 1) tutoGo(1);
-    else if (dx > 0) tutoGo(-1);
-  });
+    if (s.locked !== "h") return;
+    const dx = e.changedTouches[0].clientX - s.x;
+    // Page changée si on a tiré assez loin (50 px, ou un quart de la largeur) ; sinon elle revient en place.
+    // Sur la dernière page, tirer ne ferme pas le tuto (il faut toucher le bouton final)
+    const far = Math.abs(dx) >= Math.min(50, card.clientWidth / 4);
+    if (far && dx < 0 && tuto.index < tuto.slides.length - 1) tutoGo(1);
+    else if (far && dx > 0 && tuto.index > 0) tutoGo(-1);
+    else placeTutoTrack(0, true);
+  };
+  card.addEventListener("touchend", end);
+  card.addEventListener("touchcancel", end);
 }
 
 function openTuto() {
@@ -286,7 +311,7 @@ function setupOnboarding() {
   setupTutoSwipe();
   $("tuto-skip").addEventListener("click", closeTuto);
   $("btn-ics-help").addEventListener("click", () => { $("ics-editor").close(); openIcsGuide(); });
-  $("tuto-install").addEventListener("click", installApp);
+  $("tuto-track").addEventListener("click", (e) => { if (e.target.closest(".tuto-install-btn")) installApp(); });
   $("btn-start-hide").addEventListener("click", () => { writeStorage("startHidden", true); renderStartSteps(); });
   $("btn-help").addEventListener("click", () => showHelp());
   $("btn-help-back").addEventListener("click", () => showView("settings"));

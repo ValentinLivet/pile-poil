@@ -844,15 +844,11 @@ input.switch:checked { background: var(--brand); }
 .tuto-icon { width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 24px; display: grid; place-items: center;
   background: var(--brand); color: var(--sand); }
 .tuto-icon .ico { width: 40px; height: 40px; }
-.tuto-body h2 { margin: 0 0 8px; font-size: 21px; }
-.tuto-body p { margin: 0 auto; color: var(--muted); line-height: 1.5; max-width: 330px; }
+.tuto-panel h2 { margin: 0 0 8px; font-size: 21px; }
+.tuto-panel p { margin: 0 auto; color: var(--muted); line-height: 1.5; max-width: 330px; }
 .tuto-install { display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--page); color: var(--fg);
   font-size: 14px; text-align: left; }
-.tuto-body > .settings-btn { margin-top: 12px; }
-.tuto-anim { animation: tuto-in .3s ease-out; }
-@keyframes tuto-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
-.tuto-anim-back { animation: tuto-back .3s ease-out; }
-@keyframes tuto-back { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+.tuto-panel > .settings-btn { margin-top: 12px; }
 .tuto-card { position: relative; touch-action: pan-y; } /* glissement horizontal géré par l'appli */
 .tuto-skip { position: absolute; top: 12px; right: 14px; }
 .tuto-actions .settings-btn { margin: 0; }
@@ -968,5 +964,9 @@ input.switch:checked { background: var(--brand); }
 @keyframes mock-pulse { 0%, 100% { transform: scale(.8); opacity: .9; } 50% { transform: scale(1.15); opacity: .5; } }
 .tuto-links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .tuto-link { display: block; margin: 0; text-align: center; text-decoration: none; }
-.tuto-icon[hidden], #tuto-mock:empty, .tuto-links:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .mock-tap { animation: none; } }
+
+/* Carrousel : pages côte à côte dans une piste qui suit le doigt */
+.tuto-viewport { overflow: hidden; margin: 0 -22px; }
+.tuto-track { display: flex; align-items: flex-start; will-change: transform; }
+.tuto-panel { flex: 0 0 100%; box-sizing: border-box; padding: 0 22px; text-align: center; }
