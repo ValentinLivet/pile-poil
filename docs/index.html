@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=63"></script>
+  <script src="js/00-theme.js?v=64"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -204,6 +204,43 @@
     </div>
   </dialog>
 
+  <!-- Import d'un emploi du temps .ics -->
+  <dialog id="ics-editor" class="traffic-dialog trip-editor">
+    <div class="traffic-head">
+      <h2 id="ics-editor-title">Importer un emploi du temps</h2>
+      <button id="btn-cancel-ics" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="ics-step-source">
+      <p class="editor-hint">Ton ENT, Outlook ou Google Agenda peuvent exporter ton emploi du temps au format <b>.ics</b>.</p>
+      <label class="sched-label">Lien d'abonnement <small>(conseillé : mis à jour tout seul chaque jour)</small></label>
+      <div class="ics-url-row">
+        <input id="ics-url" type="url" placeholder="https://… ou webcal://…" autocomplete="off">
+        <button id="btn-ics-url" class="settings-btn">Importer</button>
+      </div>
+      <label class="sched-label">ou un fichier .ics</label>
+      <input id="ics-file" type="file" accept=".ics,text/calendar">
+      <p class="editor-hint">Le fichier est lu dans ton téléphone. Un lien est téléchargé via le serveur de l'appli, qui ne
+        garde rien ; le lien lui-même reste dans ton téléphone.</p>
+    </div>
+    <div id="ics-step-setup" hidden>
+      <p id="ics-summary" class="ics-summary"></p>
+      <label class="sched-label">Nom</label>
+      <input id="ics-name" type="text" maxlength="40">
+      <label class="sched-label">Où ont lieu ces cours ?</label>
+      <select id="ics-where" class="sched-select"></select>
+      <label class="sched-label">Couleur</label>
+      <div id="ics-colors" class="sched-colors"></div>
+      <label class="sched-label">Cours à garder <small>(décoche ceux qui ne te concernent pas)</small></label>
+      <div id="ics-titles" class="ics-titles"></div>
+    </div>
+    <p id="ics-error" class="editor-error"></p>
+    <div class="settings-actions editor-actions">
+      <button id="btn-delete-ics" class="settings-btn danger" hidden>Supprimer</button>
+      <button id="btn-refresh-ics" class="settings-btn ghost" hidden>Mettre à jour</button>
+      <button id="btn-save-ics" class="settings-btn" hidden>Enregistrer</button>
+    </div>
+  </dialog>
+
   <!-- Lieu enregistré (Maison, Travail, …) -->
   <dialog id="place-editor" class="traffic-dialog trip-editor">
     <div class="traffic-head">
@@ -296,7 +333,11 @@
         <button id="btn-sched-new-trip" class="settings-btn">Créer un trajet</button>
       </div>
       <div id="schedule-week"></div>
-      <button id="btn-add-sched" class="trip-empty-btn sched-add">+ Ajouter un horaire</button>
+      <ul id="ics-sources" class="card-list ics-sources" hidden></ul>
+      <div class="sched-add-row">
+        <button id="btn-add-sched" class="trip-empty-btn">+ Ajouter un horaire</button>
+        <button id="btn-import-ics" class="settings-btn ghost"><svg class="ico"><use href="#i-calendar"/></svg>Importer (.ics)</button>
+      </div>
       <div class="card settings-list">
         <label class="settings-row"><span>Arriver en avance de<small>Pour avoir le temps d'aller en salle, de se poser…</small></span>
           <span><input id="schedule-early" type="number" min="0" max="30" inputmode="numeric"> min</span></label>
@@ -492,18 +533,19 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=63"></script>
-  <script src="js/02-lines-stops.js?v=63"></script>
-  <script src="js/03-stop-sheet.js?v=63"></script>
-  <script src="js/04-traffic.js?v=63"></script>
-  <script src="js/05-ui.js?v=63"></script>
-  <script src="js/06-buses.js?v=63"></script>
-  <script src="js/07-sharing.js?v=63"></script>
-  <script src="js/08-predictions.js?v=63"></script>
-  <script src="js/09-trip.js?v=63"></script>
-  <script src="js/09b-planner.js?v=63"></script>
-  <script src="js/09c-schedule.js?v=63"></script>
-  <script src="js/09d-alerts.js?v=63"></script>
-  <script src="js/10-main.js?v=63"></script>
+  <script src="js/01-base.js?v=64"></script>
+  <script src="js/02-lines-stops.js?v=64"></script>
+  <script src="js/03-stop-sheet.js?v=64"></script>
+  <script src="js/04-traffic.js?v=64"></script>
+  <script src="js/05-ui.js?v=64"></script>
+  <script src="js/06-buses.js?v=64"></script>
+  <script src="js/07-sharing.js?v=64"></script>
+  <script src="js/08-predictions.js?v=64"></script>
+  <script src="js/09-trip.js?v=64"></script>
+  <script src="js/09b-planner.js?v=64"></script>
+  <script src="js/09c-schedule.js?v=64"></script>
+  <script src="js/09d-alerts.js?v=64"></script>
+  <script src="js/09e-ics.js?v=64"></script>
+  <script src="js/10-main.js?v=64"></script>
 </body>
 </html>

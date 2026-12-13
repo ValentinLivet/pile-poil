@@ -64,6 +64,7 @@ async function init() {
   setupTrip();
   setupPlanner();
   setupSchedule();
+  setupIcs();
   setupAlerts();
   $("btn-open-plan").addEventListener("click", () => openPlanner());
 

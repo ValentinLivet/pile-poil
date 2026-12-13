@@ -89,7 +89,9 @@ function occursOn(event, date) {
 }
 
 function eventsOn(date) {
-  return schedule.list.filter((e) => occursOn(e, date)).sort((a, b) => a.start.localeCompare(b.start));
+  // Horaires saisis à la main + cours importés d'un calendrier .ics (09e-ics.js)
+  return [...schedule.list.filter((e) => occursOn(e, date)), ...icsEventsOn(date)]
+    .sort((a, b) => a.start.localeCompare(b.start));
 }
 
 function placeOf(event) {
@@ -157,7 +159,7 @@ async function renderScheduleCard() {
   const box = $("schedule-card");
   if (!box) return;
   const run = ++scheduleCardRun;
-  if (!schedule.list.length) {
+  if (!schedule.list.length && !ics.sources.length) {
     box.innerHTML = `<div class="sched-empty"><svg class="ico"><use href="#i-calendar"/></svg>
       <span><b>Ajoute ton emploi du temps</b><small>Cours, travail, sport… l'appli te dira quand partir et quand rentrer.</small></span></div>`;
     return;
@@ -212,8 +214,9 @@ function renderSchedule() {
   $("schedule-week-dates").textContent = `${monday.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${sunday.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
   $("schedule-early").value = schedule.early;
   $("schedule-need-trip").hidden = trip.list.length > 0;
+  renderIcsSources();
   box.innerHTML = "";
-  if (!schedule.list.length) {
+  if (!schedule.list.length && !ics.sources.length) {
     box.innerHTML = `<p class="empty sched-intro">Ajoute tes horaires (cours, travail, sport…). Pour chacun, choisis le lieu
       parmi tes trajets : l'appli calcule quand partir pour arriver à l'heure, et le bus pour rentrer après.</p>`;
   }
@@ -233,8 +236,11 @@ function renderSchedule() {
       li.className = "sched-event";
       li.style.setProperty("--c", e.color);
       li.innerHTML = `<span class="sched-time">${e.start}<small>${e.end}</small></span>
-        <span class="sched-title">${escapeHtml(e.title)}<small>${p ? escapeHtml(p.here.name) : "trajet supprimé"}${e.every > 1 ? ` · ${repeatText(e)}` : ""}</small></span>`;
-      li.addEventListener("click", () => openScheduleEditor(e));
+        <span class="sched-title">${escapeHtml(e.title)}<small>${p ? escapeHtml(p.here.name) : "trajet supprimé"}${e.every > 1 ? ` · ${repeatText(e)}` : ""}${e.where ? ` · ${escapeHtml(e.where)}` : ""}</small></span>`;
+      li.addEventListener("click", () => {
+        if (e.sourceId) openIcsImporter(ics.sources.find((s) => s.id === e.sourceId));
+        else openScheduleEditor(e);
+      });
       ul.appendChild(li);
     }
     day.appendChild(ul);

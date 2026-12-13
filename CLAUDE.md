@@ -232,6 +232,12 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   push-worker/.vapid-private, ignorée par Git). Déployer : cd push-worker ; npx wrangler deploy.
   Logs des envois : npx wrangler tail (dans push-worker). Resynchro à chaque ouverture (au plus toutes les 30 min).
 
+- Import .ics (js/09e-ics.js, dialog #ics-editor) : fichier (lu dans le téléphone) ou lien d'abonnement
+  (https/webcal, téléchargé via POST /ics du Worker pile-poil-alertes car les ENT bloquent le CORS ; seul un
+  BEGIN:VCALENDAR est renvoyé ; lien remis à jour 1 fois/jour à l'ouverture). Gère RRULE DAILY/WEEKLY (INTERVAL,
+  COUNT, UNTIL, BYDAY), EXDATE, RECURRENCE-ID, CANCELLED, heures UTC ; ignore journées entières. Cours datés gardés
+  6 mois dans localStorage "icsSources" (lieu = bout d'un trajet, couleur, cours masqués) ; eventsOn() les ajoute.
+
 ## Reste à faire (noté le 2026-12-13, alertes validées sur le téléphone)
 ### Limites actuelles des alertes
 - Préparées pour 7 jours à chaque ouverture : sans ouverture pendant une semaine, plus d'alerte.
@@ -249,4 +255,3 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Analyse des données du collecteur vers le 9 janvier 2027 (affiner les prédictions de retard).
 - Partage aux amis puis public : relire les textes, tester le premier lancement d'un nouvel utilisateur.
 - GTFS : surveiller l'expiration (la tâche hebdomadaire propose la mise à jour).
-- Import de l'emploi du temps (fichier .ics de l'ENT / Outlook) pour ne pas tout saisir à la main.

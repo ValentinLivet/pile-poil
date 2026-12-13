@@ -138,11 +138,45 @@ async function sendDue(env, onlySub = null) {
   return due.results.length;
 }
 
+// ---------- Calendrier .ics par lien d'abonnement ----------
+// Les ENT et agendas n'autorisent pas un autre site à lire le calendrier (CORS) : on le télécharge ici
+// et on le renvoie tel quel. Rien n'est gardé. Seul un vrai calendrier (BEGIN:VCALENDAR) est renvoyé,
+// pour que ce relais ne serve pas à lire n'importe quelle page.
+const ICS_MAX = 3 * 1024 * 1024;
+
+async function proxyIcs(body) {
+  let url;
+  try { url = new URL(String(body.url || "").trim().replace(/^webcals?:\/\//i, "https://")); } catch { return [{ error: "bad-url" }, 400]; }
+  if (url.protocol !== "https:" || url.username || url.password) return [{ error: "bad-url" }, 400];
+  let response;
+  try {
+    response = await fetch(url.href, { headers: { "User-Agent": "PilePoil-calendrier/1.0", Accept: "text/calendar, */*" }, redirect: "follow" });
+  } catch { return [{ error: "unreachable" }, 502]; }
+  if (!response.ok) return [{ error: `http-${response.status}` }, 502];
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > ICS_MAX) { await reader.cancel(); return [{ error: "too-big" }, 413]; }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
+  const text = new TextDecoder().decode(bytes);
+  if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) return [{ error: "not-ics" }, 422];
+  return [{ text }, 200];
+}
+
 // ---------- API ----------
 
 async function handle(request, env, path) {
   let body;
   try { body = await request.json(); } catch { return [{ error: "bad-json" }, 400]; }
+  if (path === "/ics") return proxyIcs(body); // pas d'abonnement nécessaire
   let sub;
   try { sub = await authenticate(env, body); } catch (err) { return [{ error: err.message }, err.message === "forbidden" ? 403 : 400]; }
   const now = Date.now();

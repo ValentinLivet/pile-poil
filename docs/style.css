@@ -814,3 +814,23 @@ input.switch:checked { background: var(--brand); }
 .settings-btn.ghost .ico { width: 16px; height: 16px; }
 #schedule-editor .editor-actions { flex-wrap: wrap; gap: 8px; }
 #schedule-editor .settings-btn { padding: 8px 11px; }
+
+/* ===================== Import .ics ===================== */
+.sched-add-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin: 6px 0 16px; }
+.sched-add-row .trip-empty-btn { margin: 0; }
+.ics-sources { margin-bottom: 12px; }
+.ics-source { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; border-left: 5px solid var(--c); }
+.ics-source .ico { width: 22px; height: 22px; color: var(--c); flex: none; }
+.ics-source small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.ics-url-row { display: flex; gap: 8px; }
+.ics-url-row input { flex: 1; min-width: 0; padding: 9px 10px; font: inherit; font-size: 15px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--page); color: var(--fg); }
+#ics-file { width: 100%; font: inherit; font-size: 14px; }
+#ics-name { width: 100%; box-sizing: border-box; }
+#ics-step-source[hidden], #ics-step-setup[hidden] { display: none; }
+.ics-summary { margin: 4px 0 0; font-weight: 700; }
+.ics-titles { display: flex; flex-direction: column; gap: 2px; max-height: 38vh; overflow-y: auto; }
+.ics-title { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.ics-title small { display: block; color: var(--muted); font-size: 12px; }
+#ics-editor .editor-actions { flex-wrap: wrap; gap: 8px; }
+.settings-btn[hidden] { display: none; } /* .ghost est en inline-flex : sans ça, hidden ne cachait pas le bouton */
