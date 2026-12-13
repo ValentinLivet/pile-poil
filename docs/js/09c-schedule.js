@@ -65,8 +65,20 @@ function loadSchedule() {
     .slice(0, 80);
 }
 
+// Vacances / périodes sans cours : [{ id, from, to, label }] (dates "AAAA-MM-JJ", incluses).
+// Ces jours-là, aucun horaire (saisi ou importé), donc aucune alerte. Les périodes finies sont oubliées.
+function loadPauses() {
+  const list = readStorage("schedulePauses", []);
+  const today = dateKey(new Date());
+  return (Array.isArray(list) ? list : [])
+    .filter((p) => p && DATE_RE.test(p.from) && DATE_RE.test(p.to) && p.from <= p.to && p.to >= today)
+    .map((p) => ({ id: String(p.id), from: p.from, to: p.to, label: String(p.label || "").slice(0, 40) }));
+}
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 const schedule = {
   list: loadSchedule(),
+  pauses: loadPauses(),
   early: Math.max(0, Math.min(30, Number(readStorage("scheduleEarly", 5)) || 0)),
   weekOffset: 0, // semaine affichée dans l'écran (0 = cette semaine)
   editing: null,
@@ -88,7 +100,13 @@ function occursOn(event, date) {
   return ((weeks % event.every) + event.every) % event.every === 0;
 }
 
+function pauseOn(date) {
+  const key = dateKey(date);
+  return schedule.pauses.find((p) => p.from <= key && key <= p.to) || null;
+}
+
 function eventsOn(date) {
+  if (pauseOn(date)) return []; // vacances : rien ce jour-là
   // Horaires saisis à la main + cours importés d'un calendrier .ics (09e-ics.js)
   return [...schedule.list.filter((e) => occursOn(e, date)), ...icsEventsOn(date)]
     .sort((a, b) => a.start.localeCompare(b.start));
@@ -252,13 +270,15 @@ function renderSchedule() {
   for (let i = 0; i < 7; i++) {
     const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
     const events = eventsOn(date);
+    const pause = pauseOn(date);
     if (!events.length && i >= 5) continue; // week-end vide : on ne l'affiche pas
     const day = document.createElement("div");
     day.className = `sched-day${dateKey(date) === dateKey(new Date()) ? " today" : ""}`;
     day.innerHTML = `<div class="sched-day-name">${DAY_NAMES[i + 1]} <span>${date.getDate()}</span></div>`;
     const ul = document.createElement("ul");
     ul.className = "sched-events";
-    if (!events.length) ul.innerHTML = `<li class="sched-none">Rien</li>`;
+    if (pause) ul.innerHTML = `<li class="sched-none sched-pause">${escapeHtml(pause.label || "Vacances")} : pas d'alerte</li>`;
+    else if (!events.length) ul.innerHTML = `<li class="sched-none">Rien</li>`;
     for (const e of events) {
       const p = placeOf(e);
       const li = document.createElement("li");
@@ -275,6 +295,47 @@ function renderSchedule() {
     day.appendChild(ul);
     box.appendChild(day);
   }
+  renderPauses(monday, sunday);
+}
+
+// ---------- Vacances ----------
+
+function renderPauses(monday, sunday) {
+  const list = $("pause-list");
+  list.innerHTML = "";
+  const fmt = (key) => new Date(`${key}T12:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  for (const p of [...schedule.pauses].sort((a, b) => a.from.localeCompare(b.from))) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span><b>${escapeHtml(p.label || "Vacances")}</b><small>${p.from === p.to ? `le ${fmt(p.from)}` : `du ${fmt(p.from)} au ${fmt(p.to)}`}</small></span>
+      <button class="icon-btn" aria-label="Supprimer"><svg class="ico"><use href="#i-x"/></svg></button>`;
+    li.querySelector("button").addEventListener("click", () => {
+      schedule.pauses = schedule.pauses.filter((x) => x !== p);
+      savePauses();
+    });
+    list.appendChild(li);
+  }
+  // Bouton rapide pour la semaine affichée (si elle n'est pas déjà entièrement en vacances)
+  const weekKeys = [dateKey(monday), dateKey(sunday)];
+  const covered = schedule.pauses.some((p) => p.from <= weekKeys[0] && weekKeys[1] <= p.to);
+  $("btn-pause-week").hidden = covered;
+  $("btn-pause-week").textContent = schedule.weekOffset === 0 ? "Pas de cours cette semaine"
+    : schedule.weekOffset === 1 ? "Pas de cours la semaine prochaine" : "Pas de cours cette semaine-là";
+}
+
+function savePauses() {
+  writeStorage("schedulePauses", schedule.pauses);
+  renderSchedule();
+  renderScheduleCard();
+  scheduleAlertSync();
+}
+
+function addPause(from, to, label) {
+  if (!DATE_RE.test(from) || !DATE_RE.test(to)) return "Choisis les deux dates.";
+  if (from > to) [from, to] = [to, from];
+  if (to < dateKey(new Date())) return "Cette période est déjà passée.";
+  schedule.pauses.push({ id: `p${Date.now()}`, from, to, label: label.trim().slice(0, 40) });
+  savePauses();
+  return "";
 }
 
 // ---------- Éditeur d'un horaire ----------
@@ -419,6 +480,14 @@ function setupSchedule() {
   $("btn-open-schedule").addEventListener("click", () => showView("schedule"));
   $("btn-schedule-back").addEventListener("click", () => showView("trip"));
   $("btn-add-sched").addEventListener("click", () => openScheduleEditor());
+  $("btn-pause-week").addEventListener("click", () => {
+    const monday = new Date(mondayOf(new Date()).getTime() + schedule.weekOffset * WEEK_MS);
+    addPause(dateKey(monday), dateKey(new Date(monday.getTime() + 6 * 86400000)), "Pas de cours");
+  });
+  $("btn-pause-add").addEventListener("click", () => {
+    $("pause-error").textContent = addPause($("pause-from").value, $("pause-to").value || $("pause-from").value, $("pause-label").value);
+    if (!$("pause-error").textContent) { $("pause-from").value = ""; $("pause-to").value = ""; $("pause-label").value = ""; }
+  });
   $("btn-week-prev").addEventListener("click", () => { schedule.weekOffset--; renderSchedule(); });
   $("btn-week-next").addEventListener("click", () => { schedule.weekOffset++; renderSchedule(); });
   $("schedule-early").addEventListener("change", (e) => {

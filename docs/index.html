@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=75"></script>
+  <script src="js/00-theme.js?v=77"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -414,6 +414,8 @@
           <li><b>ENT de l'école</b> : cherche « Exporter », « S'abonner » ou « iCal » dans l'emploi du temps.</li>
         </ul>
         <p>Les journées entières (vacances, fériés) sont ignorées : pas de cours, pas d'alerte.</p>
+        <p><b>Vacances</b> : « Pas de cours cette semaine », ou une période (du … au …), en bas de l'écran
+          Mon emploi du temps. Ces jours-là, aucune alerte.</p>
       </details>
 
       <details class="card">
@@ -437,6 +439,13 @@
         <p>La position des bus vient du site d'Optymo (pas d'une source officielle) : elle peut avoir 20 à 40 secondes de
           retard ou être indisponible. Un bus pas encore parti de son terminus n'est pas suivi. L'appli affiche alors
           l'horaire théorique.</p>
+      </details>
+
+      <details class="card">
+        <summary>Changer de téléphone</summary>
+        <p>Réglages › Application › Mes réglages › <b>Sauvegarder</b> : un fichier avec tes trajets, lieux, favoris et
+          emploi du temps (envoie-le-toi par e-mail ou mets-le sur ton Drive). Sur le nouveau téléphone : <b>Restaurer</b>,
+          puis réactive les alertes.</p>
       </details>
 
       <details class="card">
@@ -473,6 +482,19 @@
       <div class="sched-add-row">
         <button id="btn-add-sched" class="trip-empty-btn">+ Ajouter un horaire</button>
         <button id="btn-import-ics" class="settings-btn ghost"><svg class="ico"><use href="#i-calendar"/></svg>Importer (.ics)</button>
+      </div>
+      <h3 class="section-title">Vacances et jours sans cours</h3>
+      <div class="card pause-card">
+        <p class="editor-hint">Ces jours-là, pas d'horaire ni d'alerte (pour les horaires saisis à la main comme importés).</p>
+        <ul id="pause-list" class="pause-list"></ul>
+        <button id="btn-pause-week" class="settings-btn ghost">Pas de cours cette semaine</button>
+        <div class="pause-form">
+          <label>Du <input id="pause-from" type="date"></label>
+          <label>au <input id="pause-to" type="date"></label>
+          <input id="pause-label" type="text" maxlength="40" placeholder="Nom (ex. Vacances de Noël)">
+          <button id="btn-pause-add" class="settings-btn">Ajouter</button>
+        </div>
+        <p id="pause-error" class="editor-error"></p>
       </div>
       <div class="card settings-list">
         <label class="settings-row"><span>Arriver en avance de<small>Pour avoir le temps d'aller en salle, de se poser…</small></span>
@@ -645,6 +667,16 @@
           <button id="btn-install" class="settings-btn">Installer</button>
         </div>
         <div class="settings-row"><span>Horaires théoriques<small id="gtfs-validity">…</small></span></div>
+        <div class="settings-row backup-row">
+          <span>Mes réglages<small>Trajets, lieux, favoris, emploi du temps : dans un fichier, pour
+            changer de téléphone</small></span>
+          <span class="backup-btns">
+            <button id="btn-backup-save" class="settings-btn ghost">Sauvegarder</button>
+            <button id="btn-backup-restore" class="settings-btn ghost">Restaurer</button>
+          </span>
+          <input id="backup-file" type="file" accept=".json,application/json" hidden>
+          <p id="backup-status" class="editor-error backup-status"></p>
+        </div>
       </div>
 
       <h3 class="section-title">Sources</h3>
@@ -677,20 +709,21 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=75"></script>
-  <script src="js/02-lines-stops.js?v=75"></script>
-  <script src="js/03-stop-sheet.js?v=75"></script>
-  <script src="js/04-traffic.js?v=75"></script>
-  <script src="js/05-ui.js?v=75"></script>
-  <script src="js/06-buses.js?v=75"></script>
-  <script src="js/07-sharing.js?v=75"></script>
-  <script src="js/08-predictions.js?v=75"></script>
-  <script src="js/09-trip.js?v=75"></script>
-  <script src="js/09b-planner.js?v=75"></script>
-  <script src="js/09c-schedule.js?v=75"></script>
-  <script src="js/09d-alerts.js?v=75"></script>
-  <script src="js/09e-ics.js?v=75"></script>
-  <script src="js/09f-onboarding.js?v=75"></script>
-  <script src="js/10-main.js?v=75"></script>
+  <script src="js/01-base.js?v=77"></script>
+  <script src="js/02-lines-stops.js?v=77"></script>
+  <script src="js/03-stop-sheet.js?v=77"></script>
+  <script src="js/04-traffic.js?v=77"></script>
+  <script src="js/05-ui.js?v=77"></script>
+  <script src="js/06-buses.js?v=77"></script>
+  <script src="js/07-sharing.js?v=77"></script>
+  <script src="js/08-predictions.js?v=77"></script>
+  <script src="js/09-trip.js?v=77"></script>
+  <script src="js/09b-planner.js?v=77"></script>
+  <script src="js/09c-schedule.js?v=77"></script>
+  <script src="js/09d-alerts.js?v=77"></script>
+  <script src="js/09e-ics.js?v=77"></script>
+  <script src="js/09f-onboarding.js?v=77"></script>
+  <script src="js/09g-backup.js?v=77"></script>
+  <script src="js/10-main.js?v=77"></script>
 </body>
 </html>

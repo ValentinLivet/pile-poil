@@ -66,6 +66,7 @@ async function init() {
   setupSchedule();
   setupIcs();
   setupOnboarding();
+  setupBackup();
   setupAlerts();
   $("btn-open-plan").addEventListener("click", () => openPlanner());
 

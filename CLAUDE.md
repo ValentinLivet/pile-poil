@@ -259,12 +259,12 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Une seule alerte par aller et par retour (voulu). FAIT : si aucun bus n'arrive à temps, alerte
   « Aucun bus ne t'amène à l'heure » 1 h avant la limite.
 - Emploi du temps relié aux arrêts d'un trajet (correspondances gérées), pas aux lieux enregistrés.
-- Jours fériés / vacances : gérés si l'emploi du temps est importé en .ics (pas de cours = pas d'alerte) ;
-  pas pour les horaires saisis à la main (piste : bouton « pas de cours cette semaine »).
+- Vacances : FAIT. Périodes sans cours (localStorage "schedulePauses", 09c-schedule.js : pauseOn, eventsOn vide) ;
+  bouton « Pas de cours cette semaine » + période du … au … ; valent aussi pour l'.ics. Périodes finies oubliées.
 - Abonnement oublié par le serveur après 30 jours sans synchro.
 ### Autres
-- Sauvegarder / restaurer mes réglages (trajets, lieux, emploi du temps, favoris, alertes) dans un fichier,
-  pour changer de téléphone sans compte ni serveur. Plus tard si besoin : synchro sans compte par code/QR,
+- Sauvegarder / restaurer mes réglages : FAIT (js/09g-backup.js, Réglages › Application ; fichier JSON
+  {app:"pile-poil", version:1, data}, clés BACKUP_KEYS ; alertes restaurées désactivées). Plus tard si besoin : synchro sans compte par code/QR,
   données chiffrées dans le téléphone. Pas de vrais comptes (RGPD, friction) tant que l'appli reste entre amis.
 - Analyse des données du collecteur vers le 9 janvier 2027 (affiner les prédictions de retard).
 - Partage aux amis : FAIT (tuto, aide, signalement).
