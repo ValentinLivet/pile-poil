@@ -258,8 +258,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   Limite : un bus pas encore parti de son terminus n'est pas suivi (horaire théorique).
 - Une seule alerte par aller et par retour (voulu). FAIT : si aucun bus n'arrive à temps, alerte
   « Aucun bus ne t'amène à l'heure » 1 h avant la limite.
-- Emploi du temps relié uniquement aux bouts d'un trajet direct (pas aux lieux enregistrés ni au planificateur
-  avec correspondances).
+- Emploi du temps relié aux arrêts d'un trajet (correspondances gérées), pas aux lieux enregistrés.
 - Jours fériés / vacances : gérés si l'emploi du temps est importé en .ics (pas de cours = pas d'alerte) ;
   pas pour les horaires saisis à la main (piste : bouton « pas de cours cette semaine »).
 - Abonnement oublié par le serveur après 30 jours sans synchro.
