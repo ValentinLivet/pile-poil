@@ -353,6 +353,8 @@ async function sendDue(env, onlySub = null) {
       env.DB.prepare("DELETE FROM alerts WHERE sub_id IN (SELECT id FROM subs WHERE updated < ?)").bind(now - 30 * 86400000),
       env.DB.prepare("DELETE FROM subs WHERE updated < ?").bind(now - 30 * 86400000),
       env.DB.prepare("DELETE FROM hits WHERE at < ?").bind(now - 3600000),
+      // Messages « Signaler un problème » déjà lus : effacés au bout de 6 mois (annoncé dans l'aide « Mes données »)
+      env.DB.prepare("DELETE FROM feedback WHERE read = 1 AND at < ?").bind(now - 183 * 86400000),
     ]);
   }
   return ready.length;
