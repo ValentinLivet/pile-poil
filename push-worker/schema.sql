@@ -28,3 +28,9 @@ CREATE TABLE IF NOT EXISTS feedback (
   ip_hash TEXT NOT NULL,           -- empreinte salée de l'IP, seulement pour limiter les abus
   read INTEGER NOT NULL DEFAULT 0
 );
+-- Limites anti-abus : empreinte salée de l'IP et heure de chaque requête sensible (effacées après 1 h)
+CREATE TABLE IF NOT EXISTS hits (
+  ip_hash TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hits_ip ON hits (ip_hash, at);

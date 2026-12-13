@@ -128,6 +128,14 @@ function collector(env) {
   return env.COLLECTOR.get(env.COLLECTOR.idFromName("main"));
 }
 
+// Compare le jeton reçu au secret en temps constant (on compare leurs empreintes, de même longueur),
+// pour qu'un attaquant ne puisse pas le deviner caractère par caractère en mesurant le temps de réponse
+async function sameSecret(given, expected) {
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([given, expected].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -144,7 +152,7 @@ export default {
     }
     if (url.pathname === "/export") {
       // Jeton secret (npx wrangler secret put EXPORT_TOKEN) : jamais écrit dans le code ni dans Git
-      if (!env.EXPORT_TOKEN || request.headers.get("authorization") !== `Bearer ${env.EXPORT_TOKEN}`) {
+      if (!env.EXPORT_TOKEN || !await sameSecret(request.headers.get("authorization") || "", `Bearer ${env.EXPORT_TOKEN}`)) {
         return json({ error: "non autorisé" }, 401);
       }
       const from = Number(url.searchParams.get("from")) || 0;

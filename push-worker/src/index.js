@@ -19,6 +19,10 @@ const TRANSFER_NOTICE = 4 * 60000;  // alerte de correspondance : 4 min avant l'
 const HORIZON = 8 * 86400000;       // alertes acceptées jusqu'à 8 jours à l'avance
 const LATE = 15 * 60000;            // une alerte en retard de plus de 15 min n'est plus envoyée
 const TEXT_MAX = 160;
+const BODY_MAX = 256 * 1024;        // taille maximale d'une requête (60 alertes avec leurs parcours ≈ 100 Ko)
+// Limites anti-abus par adresse IP et par heure (l'IP n'est gardée que sous forme d'empreinte salée)
+const RATE = { sync: 300, ics: 120, feedback: 10, test: 20 }; // larges : plusieurs amis peuvent partager une IP (wifi de l'école)
+const FEEDBACK_MAX_UNREAD = 500;    // au-delà, on refuse les nouveaux messages (protège la base)
 
 // Services de push connus : on refuse toute autre adresse (sinon le serveur pourrait servir
 // à envoyer des requêtes n'importe où)
@@ -70,6 +74,40 @@ async function authenticate(env, body) {
   const sub = await env.DB.prepare("SELECT id, token_hash, endpoint FROM subs WHERE id = ?").bind(body.id).first();
   if (sub && sub.token_hash !== await sha256(body.token)) throw new Error("forbidden");
   return sub;
+}
+
+// Lit le corps JSON en s'arrêtant à BODY_MAX octets (un envoi « en morceaux » n'a pas de Content-Length)
+async function readJson(request) {
+  if (Number(request.headers.get("Content-Length") || 0) > BODY_MAX) throw new Error("too-big");
+  if (!request.body) throw new Error("bad-json");
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > BODY_MAX) { await reader.cancel(); throw new Error("too-big"); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error("bad-json"); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("bad-json");
+  return body;
+}
+
+// Limite anti-abus : au plus « max » requêtes de ce type par heure et par adresse IP.
+// On ne garde qu'une empreinte salée de l'IP (le sel est la clé privée VAPID, secrète), effacée après 1 h.
+async function rateLimited(request, env, kind) {
+  const ip = await sha256(`${request.headers.get("CF-Connecting-IP") || "?"}|${kind}|${env.VAPID_PRIVATE}`);
+  const now = Date.now();
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM hits WHERE ip_hash = ? AND at > ?").bind(ip, now - 3600000).first();
+  if (row.n >= RATE[kind]) return true;
+  await env.DB.prepare("INSERT INTO hits (ip_hash, at) VALUES (?, ?)").bind(ip, now).run();
+  return false;
 }
 
 // ---------- Web Push (sans contenu) ----------
@@ -314,6 +352,7 @@ async function sendDue(env, onlySub = null) {
       env.DB.prepare("DELETE FROM alerts WHERE at < ?").bind(now - 86400000),
       env.DB.prepare("DELETE FROM alerts WHERE sub_id IN (SELECT id FROM subs WHERE updated < ?)").bind(now - 30 * 86400000),
       env.DB.prepare("DELETE FROM subs WHERE updated < ?").bind(now - 30 * 86400000),
+      env.DB.prepare("DELETE FROM hits WHERE at < ?").bind(now - 3600000),
     ]);
   }
   return ready.length;
@@ -334,6 +373,7 @@ async function proxyIcs(body) {
     response = await fetch(url.href, { headers: { "User-Agent": "PilePoil-calendrier/1.0", Accept: "text/calendar, */*" }, redirect: "follow" });
   } catch { return [{ error: "unreachable" }, 502]; }
   if (!response.ok) return [{ error: `http-${response.status}` }, 502];
+  if (!response.body) return [{ error: "not-ics" }, 422];
   const reader = response.body.getReader();
   const chunks = [];
   let size = 0;
@@ -359,11 +399,12 @@ async function proxyIcs(body) {
 async function saveFeedback(request, env, body) {
   const message = String(body.message || "").trim().slice(0, 2000);
   if (message.length < 5) return [{ error: "too-short" }, 400];
-  // Limite anti-abus : 5 messages par heure et par adresse IP (on ne garde qu'une empreinte salée de l'IP)
+  const unread = await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback WHERE read = 0").first();
+  if (unread.n >= FEEDBACK_MAX_UNREAD) return [{ error: "too-many" }, 429];
+  if (await rateLimited(request, env, "feedback")) return [{ error: "too-many" }, 429];
+  // Empreinte salée de l'IP gardée avec le message : permet de repérer (et d'effacer) un éventuel abus
   const ip = await sha256(`${request.headers.get("CF-Connecting-IP") || "?"}|${env.VAPID_PRIVATE}`);
   const now = Date.now();
-  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback WHERE ip_hash = ? AND at > ?").bind(ip, now - 3600000).first();
-  if (recent.n >= 5) return [{ error: "too-many" }, 429];
   await env.DB.prepare("INSERT INTO feedback (at, message, contact, info, ip_hash, read) VALUES (?, ?, ?, ?, ?, 0)")
     .bind(now, message, String(body.contact || "").trim().slice(0, 100), String(body.info || "").slice(0, 500), ip).run();
   return [{ ok: true }, 200];
@@ -373,8 +414,11 @@ async function saveFeedback(request, env, body) {
 
 async function handle(request, env, path) {
   let body;
-  try { body = await request.json(); } catch { return [{ error: "bad-json" }, 400]; }
-  if (path === "/ics") return proxyIcs(body); // pas d'abonnement nécessaire
+  try { body = await readJson(request); } catch (err) { return [{ error: err.message }, err.message === "too-big" ? 413 : 400]; }
+  if (path === "/ics") { // pas d'abonnement nécessaire
+    if (await rateLimited(request, env, "ics")) return [{ error: "too-many" }, 429];
+    return proxyIcs(body);
+  }
   if (path === "/feedback") return saveFeedback(request, env, body);
   let sub;
   try { sub = await authenticate(env, body); } catch (err) { return [{ error: err.message }, err.message === "forbidden" ? 403 : 400]; }
@@ -382,6 +426,7 @@ async function handle(request, env, path) {
 
   // L'appli envoie la liste complète de ses prochaines alertes (elle remplace l'ancienne)
   if (path === "/sync") {
+    if (await rateLimited(request, env, "sync")) return [{ error: "too-many" }, 429];
     let endpoint;
     try { endpoint = new URL(body.endpoint); } catch { return [{ error: "bad-endpoint" }, 400]; }
     if (endpoint.protocol !== "https:" || !PUSH_HOSTS.some((re) => re.test(endpoint.hostname))) return [{ error: "bad-endpoint" }, 400];
@@ -449,7 +494,7 @@ async function handle(request, env, path) {
   if (path === "/test") {
     const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE sub_id = ? AND tag = 'test' AND at > ?")
       .bind(body.id, now - 3600000).first();
-    if (recent.n >= 5) return [{ error: "too-many" }, 429];
+    if (recent.n >= 5 || await rateLimited(request, env, "test")) return [{ error: "too-many" }, 429];
     await env.DB.prepare("INSERT INTO alerts (sub_id, at, title, body, tag, sent) VALUES (?, ?, ?, ?, 'test', 0)")
       .bind(body.id, now, "Pile Poil : les alertes marchent", "Tu seras prévenu ici quand il faudra partir.").run();
     await sendDue(env, body.id);
@@ -476,12 +521,12 @@ export default {
       return json({ unread: row.n }, 200, headers);
     }
     if (request.method !== "POST") return json({ service: "Pile Poil — alertes", ok: true }, 200, headers);
-    if (Number(request.headers.get("Content-Length") || 0) > 32768) return json({ error: "too-big" }, 413, headers);
     try {
       const [data, status] = await handle(request, env, path);
       return json(data, status, headers);
     } catch (err) {
-      return json({ error: "server", detail: String(err && err.message || err).slice(0, 200) }, 500, headers);
+      console.log(`erreur ${path} : ${err && err.stack || err}`); // détail dans les journaux, pas dans la réponse
+      return json({ error: "server" }, 500, headers);
     }
   },
 
