@@ -115,6 +115,29 @@ def apply(style, rules):
     return out
 
 
+# Champs parfois absents des tuiles, et valeur de secours qui garde le même résultat de comparaison :
+# sans rang, « rang >= 1 » est faux (-1 aussi) ; sans longueur de référence, « longueur <= 6 » est faux (99 aussi)
+NUMBER_FALLBACKS = {"rank": -1, "ref_length": 99}
+COMPARISONS = {"<", ">", "<=", ">="}
+
+
+def null_safe_numbers(value):
+    """Dans les comparaisons, remplace ["get", champ] par ["coalesce", ["get", champ], secours].
+    Le résultat est le même, mais MapLibre n'écrit plus un avertissement par objet sans valeur
+    (« Expected value to be of type number, but found null »)."""
+    if isinstance(value, list):
+        if value and isinstance(value[0], str) and value[0] in COMPARISONS:
+            return [value[0]] + [
+                ["coalesce", v, NUMBER_FALLBACKS[v[1]]]
+                if isinstance(v, list) and len(v) == 2 and v[0] == "get" and v[1] in NUMBER_FALLBACKS
+                else null_safe_numbers(v)
+                for v in value[1:]]
+        return [null_safe_numbers(v) for v in value]
+    if isinstance(value, dict):
+        return {k: null_safe_numbers(v) for k, v in value.items()}
+    return value
+
+
 # Type de couche concerné par chaque préfixe de propriété ("text-color" -> couche "symbol")
 PROP_TYPES = {"fill": "fill", "line": "line", "text": "symbol", "background": "background", "raster": "raster"}
 
@@ -133,6 +156,7 @@ def main():
     light["name"] = "Pile Poil clair (d'après OpenFreeMap Liberty)"
     dark["name"] = "Pile Poil sombre (d'après OpenFreeMap Liberty)"
     for name, style in (("map-light.json", light), ("map-dark.json", dark)):
+        style["layers"] = null_safe_numbers(style["layers"])
         path = OUT_DIR / name
         path.write_text(json.dumps(style, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"{path.name} : {len(style['layers'])} couches, {path.stat().st_size // 1024} Ko")
