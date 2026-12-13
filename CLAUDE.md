@@ -302,3 +302,14 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   (emploi du temps, alertes) si ≤ 45 min et plus tardif que le bus. Limite : pas de nouvel itinéraire calculé par
   le serveur si la correspondance est ratée (il donne seulement le bus suivant de la même ligne).
 - GTFS : surveiller l'expiration (la tâche hebdomadaire propose la mise à jour).
+
+## Mesure de précision du temps réel (script prêt, 2026-12-14)
+- `scripts/measure_precision.py` (Python, sans dépendance) : télécharge les relevés du collecteur (`--fetch`, jeton dans la variable
+  `EXPORT_TOKEN` ou dans `mesures/.token`, dossier `mesures/` ignoré par Git), rattache chaque trajet de bus à un voyage GTFS
+  (mêmes critères que 08-predictions.js + programmation dynamique pour ne pas confondre les segments d'un parcours qui repasse
+  au même endroit), date le passage réel à chaque arrêt et rejoue 3 prédictions : A horaire théorique, B appli (horaire + retard
+  actuel), C horaire + retard habituel (ligne × sens × heure × type de jour, calculé sur les AUTRES jours). Erreurs par ligne,
+  heure, type de jour et temps restant avant l'arrivée ; estime aussi le retard réel des positions de l'API (POSITION_LAG = 25 s).
+- `py scripts/measure_precision.py --selftest` : bus simulés avec retard connu (retrouvé à ±8 s ; B et C battent A). Pas encore
+  testé sur de vraies données (jeton d'export non disponible dans cette session) : à lancer vers le 9 janvier 2027.
+- Limite : la « vérité » est elle-même estimée (positions toutes les 20-40 s, horodate à la minute) : ±15 à 20 s.

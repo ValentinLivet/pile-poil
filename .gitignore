@@ -6,3 +6,6 @@ __pycache__/
 
 # Infos personnelles pour Claude (jamais dans le dépôt public)
 CLAUDE.local.md
+
+# Relevés téléchargés du collecteur et jeton d'export (mesure de précision)
+mesures/
