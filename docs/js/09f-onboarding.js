@@ -77,19 +77,66 @@ const TUTO = [
     text: "Elle s'ouvre alors comme une vraie appli, en plein écran, et peut t'envoyer des alertes." },
 ];
 
-const tuto = { index: 0 };
+// Le carrousel sert au tuto de bienvenue et au guide d'import .ics : seules les pages (slides), le texte du
+// dernier bouton et l'action de fin changent.
+const tuto = { index: 0, slides: TUTO, lastLabel: "C'est parti", onClose: null };
+
+// Petite maquette d'écran en HTML/CSS (pas de capture : aucune donnée personnelle, rien qui imite Outlook ou Google).
+// rows : [texte, type] avec type "", "title", "field" ou "btn" ; target = index de la ligne à toucher (entourée).
+function mock(rows, target = -1) {
+  const lines = rows.map(([text, type], i) =>
+    `<div class="mock-row ${type || ""}${i === target ? " target" : ""}">${escapeHtml(text)}${i === target ? '<span class="mock-tap"></span>' : ""}</div>`);
+  return `<div class="mock" aria-hidden="true">${lines.join("")}</div>`;
+}
+
+const ICS_TUTO = [
+  { mock: mock([["Sur ordinateur, c'est plus simple", "title"], ["Réglages de l'agenda", ""], ["Publier un calendrier", ""]], 2),
+    title: "Le plus simple : sur un ordinateur",
+    text: "Le lien se crée dans les réglages de ton agenda (Outlook, Google, ENT). Dans l'appli de l'agenda sur téléphone, ces réglages ne s'ouvrent pas : ouvre plutôt la page dans Chrome en cochant « Version pour ordinateur » dans son menu ⋮, ou fais-le sur un ordinateur." },
+  { mock: mock([["Calendriers partagés", "title"], ["Choisis ton calendrier", "field"], ["Peut afficher les titres et les emplacements", "field"], ["Publier", "btn"]], 3),
+    title: "Outlook : publier ton calendrier",
+    text: "Ouvre le lien ci-dessous (connecte-toi si besoin) : tu arrives sur « Calendriers partagés », section « Publier un calendrier ». Choisis ton calendrier, mets « Peut afficher les titres et les emplacements », puis touche Publier.",
+    links: [{ label: "Compte perso (Outlook.com, Hotmail)", url: "https://outlook.live.com/mail/options/calendar/SharedCalendars" },
+            { label: "Compte école ou travail (Microsoft 365)", url: "https://outlook.cloud.microsoft/mail/options/calendar/SharedCalendars" }] },
+  { mock: mock([["Calendrier publié", "title"], ["HTML : https://…/calendar.html", ""], ["ICS : https://…/calendar.ics", "field"], ["Copier le lien", "btn"]], 2),
+    title: "Copie le lien « ICS »",
+    text: "Deux liens apparaissent : « HTML » (une page web, inutile ici) et « ICS ». Copie le lien ICS : appui dessus puis « Copier le lien ». Envoie-le ensuite sur ton téléphone (message à toi-même, e-mail)." },
+  { mock: mock([["Google Agenda ou ENT", "title"], ["Google : Paramètres › ton agenda", ""], ["Adresse secrète au format iCal", "field"], ["ENT : Exporter, S'abonner, .ics", ""]], 2),
+    title: "Google Agenda ou ENT",
+    text: "Google Agenda (sur ordinateur) : roue dentée › Paramètres › ton calendrier › « Intégrer l'agenda », puis copie l'« adresse secrète au format iCal ». Sur l'ENT de l'école, cherche « Exporter », « S'abonner », « iCal » ou « .ics »." },
+  { mock: mock([["Importer un emploi du temps", "title"], ["https://…  (colle le lien ici)", "field"], ["Importer", "btn"]], 1),
+    title: "Colle le lien dans l'appli",
+    text: "Reviens dans la fenêtre d'import : appuie dans le champ, colle le lien, puis touche Importer. Choisis ensuite le trajet et le lieu des cours, une couleur, et enregistre. L'emploi du temps se mettra à jour tout seul." },
+];
+
+// Ouvre le guide d'import .ics ; à sa fermeture, on revient à la fenêtre d'import
+function openIcsGuide() {
+  tuto.slides = ICS_TUTO;
+  tuto.lastLabel = "Compris";
+  tuto.onClose = () => openIcsImporter();
+  writeStorage("icsGuideSeen", true);
+  tuto.index = 0;
+  renderTuto(0);
+  $("tuto").hidden = false;
+}
 
 // direction : 1 = page suivante, -1 = page précédente, 0 = même page (pas d'animation)
 function renderTuto(direction = 1) {
-  const slide = TUTO[tuto.index];
-  const last = tuto.index === TUTO.length - 1;
-  $("tuto-icon").innerHTML = `<svg class="ico"><use href="#${slide.icon}"/></svg>`;
+  const slides = tuto.slides;
+  const slide = slides[tuto.index];
+  const last = tuto.index === slides.length - 1;
+  $("tuto-icon").hidden = !slide.icon;
+  $("tuto-icon").innerHTML = slide.icon ? `<svg class="ico"><use href="#${slide.icon}"/></svg>` : "";
   $("tuto-title").textContent = slide.title;
   $("tuto-text").innerHTML = escapeHtml(slide.text)
     + (slide.install ? `<span class="tuto-install">${installSteps()}</span>` : "");
+  // Maquette et liens : du HTML écrit ici dans le code, jamais saisi par l'utilisateur
+  $("tuto-mock").innerHTML = slide.mock || "";
+  $("tuto-links").innerHTML = (slide.links || []).map((l) =>
+    `<a class="settings-btn tuto-link" href="${l.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)}</a>`).join("");
   $("tuto-install").hidden = !(slide.install && installPrompt && !isInstalled());
-  $("tuto-dots").innerHTML = TUTO.map((_, i) => `<span class="${i === tuto.index ? "on" : ""}"></span>`).join("");
-  $("tuto-next").textContent = last ? "C'est parti" : "Suivant";
+  $("tuto-dots").innerHTML = slides.map((_, i) => `<span class="${i === tuto.index ? "on" : ""}"></span>`).join("");
+  $("tuto-next").textContent = last ? tuto.lastLabel : "Suivant";
   $("tuto-skip").hidden = last;
   $("tuto-prev").hidden = tuto.index === 0;
   if (!direction) return;
@@ -103,7 +150,7 @@ function renderTuto(direction = 1) {
 function tutoGo(step) {
   const next = tuto.index + step;
   if (next < 0) return;
-  if (next >= TUTO.length) { closeTuto(); return; }
+  if (next >= tuto.slides.length) { closeTuto(); return; }
   tuto.index = next;
   renderTuto(step);
 }
@@ -123,12 +170,15 @@ function setupTutoSwipe() {
     // Geste surtout horizontal et assez long ; glisser vers la gauche = page suivante.
     // Sur la dernière page, glisser ne ferme pas le tuto (il faut toucher « C'est parti »)
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    if (dx < 0 && tuto.index < TUTO.length - 1) tutoGo(1);
+    if (dx < 0 && tuto.index < tuto.slides.length - 1) tutoGo(1);
     else if (dx > 0) tutoGo(-1);
   });
 }
 
 function openTuto() {
+  tuto.slides = TUTO;
+  tuto.lastLabel = "C'est parti";
+  tuto.onClose = null;
   tuto.index = 0;
   renderTuto();
   $("tuto").hidden = false;
@@ -136,6 +186,7 @@ function openTuto() {
 
 function closeTuto() {
   $("tuto").hidden = true;
+  if (tuto.onClose) { const done = tuto.onClose; tuto.onClose = null; done(); return; }
   writeStorage("onboarded", true);
   showView("trip"); // la liste « Bien démarrer » y attend l'utilisateur
 }
@@ -234,7 +285,7 @@ function setupOnboarding() {
   $("tuto-prev").addEventListener("click", () => tutoGo(-1));
   setupTutoSwipe();
   $("tuto-skip").addEventListener("click", closeTuto);
-  $("btn-ics-help").addEventListener("click", () => { $("ics-editor").close(); showHelp("help-ics"); });
+  $("btn-ics-help").addEventListener("click", () => { $("ics-editor").close(); openIcsGuide(); });
   $("tuto-install").addEventListener("click", installApp);
   $("btn-start-hide").addEventListener("click", () => { writeStorage("startHidden", true); renderStartSteps(); });
   $("btn-help").addEventListener("click", () => showHelp());

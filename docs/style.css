@@ -954,3 +954,19 @@ input.switch:checked { background: var(--brand); }
 }
 [role="button"] { cursor: pointer; }
 .link-btn.inline-link { padding: 0; color: var(--early); text-decoration: underline; }
+
+/* ===== Guide d'import .ics : maquettes d'écran dans le carrousel ===== */
+.mock { margin: 16px auto 14px; max-width: 300px; border: 1px solid var(--line); border-radius: 12px; background: var(--page);
+  padding: 10px; display: flex; flex-direction: column; gap: 7px; text-align: left; }
+.mock-row { position: relative; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--muted); background: var(--card); }
+.mock-row.title { background: none; padding: 2px 4px; font-weight: 700; color: var(--fg); }
+.mock-row.field { border: 1px solid var(--line); color: var(--fg); }
+.mock-row.btn { background: var(--brand); color: #fff; text-align: center; font-weight: 600; }
+.mock-row.target { outline: 3px solid var(--accent, #f5a623); outline-offset: 1px; }
+.mock-tap { position: absolute; right: 8px; bottom: -10px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent, #f5a623); opacity: .85; animation: mock-pulse 1.4s ease-in-out infinite; }
+@keyframes mock-pulse { 0%, 100% { transform: scale(.8); opacity: .9; } 50% { transform: scale(1.15); opacity: .5; } }
+.tuto-links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.tuto-link { display: block; margin: 0; text-align: center; text-decoration: none; }
+.tuto-icon[hidden], #tuto-mock:empty, .tuto-links:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .mock-tap { animation: none; } }

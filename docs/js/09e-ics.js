@@ -250,6 +250,8 @@ function openIcsImporter(source = null) {
     alert("Crée d'abord un trajet (ex. Maison ⇄ Travail) : les cours se placent à un bout de ce trajet.");
     return;
   }
+  // Première fois : on montre d'abord le guide en images (il revient ici à sa fermeture)
+  if (!source && !readStorage("icsGuideSeen", false)) { openIcsGuide(); return; }
   $("ics-error").textContent = "";
   $("ics-url").value = "";
   $("ics-file").value = "";
