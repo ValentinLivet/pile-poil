@@ -67,7 +67,7 @@ Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfig
      le déduire (ligne + destination + position le long du tracé).
 2. GTFS statique : dataset "Réseau urbain Optymo" sur transport.data.gouv.fr (urbain + suburbain + scolaire).
    Fichier actuel valide du 2026-09-01 au 2027-07-11 (feed_info.txt). À remplacer avant expiration.
-3. GTFS-RT éventuel : non vérifié.
+3. GTFS-RT : n'existe pas pour Optymo (vérifié le 2026-12-14 sur l'API de transport.data.gouv.fr : les seuls jeux Optymo sont le GTFS statique, le GBFS vélos et le GBFS autopartage ; data.optymo.fr n'expose rien d'autre). Le seul GTFS-RT de la région est celui de Solea (Mulhouse). Reprendre ce point si Optymo publie un jour un flux.
 4. Vélos en libre-service (VLS, opérés par Fifteen) : GBFS 2.2, 32 stations, aucun vélo hors station.
    https://data.optymo.fr/vls/gbfs.json existe mais ses sous-fichiers N'ONT PAS de CORS ->
    on lit la copie identique https://gbfs.partners.fifteen.eu/gbfs/2.2/belfort/en/station_{information,status}.json
