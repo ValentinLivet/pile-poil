@@ -17,8 +17,18 @@ const VAPID_PUBLIC = "BKWY93trQq3jtOb_bdFsObZJW8XXQy3yntlJf8as334rrs0C5Bmctho1TD
 const ALERT_DAYS = 7;
 const PUSH_CONFIG_CACHE = "pile-poil-push"; // lu par sw.js (le service worker n'a pas accès au localStorage)
 
+function loadAlertSettings() {
+  const saved = readStorage("alertSettings", {});
+  const s = saved && typeof saved === "object" ? saved : {};
+  return {
+    on: s.on === true,
+    before: Number.isFinite(s.before) ? Math.max(0, Math.min(30, Math.round(s.before))) : 5,
+    back: s.back !== false,
+  };
+}
+
 const alerts = {
-  settings: { on: false, before: 5, back: true, ...readStorage("alertSettings", {}) },
+  settings: loadAlertSettings(),
   timer: null,
   running: null,
 };
@@ -77,7 +87,7 @@ async function busPath(routeId, tripId, quayId, scheduled, max) {
     if (!t) return null;
     const board = t.times.findIndex(([i]) => route.stops[i].id === quayId);
     if (board < 0) return null;
-    const base = scheduled.getTime() - t.times[board][1] * 1000; // minuit du jour de service
+    const base = scheduled.getTime() - t.times[board][1] * 1000; // origine des heures du jour de service (voir serviceBase)
     const from = Math.max(0, board - max);
     return {
       route: routeId,
@@ -232,7 +242,9 @@ async function syncAlerts(force = false) {
       writeStorage("alertSync", { at: Date.now(), count: real.length, next: real.length ? real[0].at : null });
       setAlertsStatus(describeSync());
     } catch (err) {
-      setAlertsStatus(`Serveur d'alertes injoignable (${err.message}) : nouvel essai à la prochaine ouverture`);
+      const why = { "too-many": "trop de mises à jour d'affilée", "too-big": "emploi du temps trop chargé",
+        server: "erreur du serveur", "Failed to fetch": "pas de connexion" }[err.message] || err.message;
+      setAlertsStatus(`Alertes non mises à jour (${why}) : nouvel essai à la prochaine ouverture`);
     } finally {
       alerts.running = null;
     }

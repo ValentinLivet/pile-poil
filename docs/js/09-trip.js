@@ -106,18 +106,40 @@ function loadStopDepartures(stopId) {
 async function findTrips(fromId, toId, now) {
   const [fromRaw, toRaw] = await Promise.all([loadStopDepartures(fromId), loadStopDepartures(toId)]);
   const arrivals = new Map();
-  for (const d of upcomingDepartures(toRaw, now)) arrivals.set(`${d.tripId}|${d.day}`, d);
+  for (const d of upcomingDepartures(toRaw, now)) arrivals.set(`${d.tripId}|${d.day}`, d.time);
+  const fromDeps = upcomingDepartures(fromRaw, now);
+  // Un terminus (ou un arrêt « descente seulement ») n'a pas de départ pour ce bus : l'heure d'arrivée
+  // se lit alors dans l'horaire complet de la ligne (data/trips/<ligne>.json, comme pour l'itinéraire)
+  const toStop = stopById(toId);
+  const toQuays = new Set((toStop?.quays || []).map((q) => q.id));
+  const needed = new Set(fromDeps.filter((d) => !arrivals.has(`${d.tripId}|${d.day}`) && toStop?.lines.includes(d.routeId))
+    .map((d) => d.routeId));
+  const routes = new Map();
+  for (const r of await Promise.allSettled([...needed].map(ensureRouteTrips))) {
+    if (r.status === "fulfilled") routes.set(r.value.routeId, r.value);
+  }
+  const arrivalFromRoute = (d) => {
+    const route = routes.get(d.routeId);
+    const t = route && route.trips.find((x) => x.tripId === d.tripId);
+    if (!t) return null;
+    const i = t.times.findIndex(([s]) => route.stops[s].id === d.quayId);
+    if (i < 0) return null;
+    for (let j = i + 1; j < t.times.length; j++) {
+      if (toQuays.has(route.stops[t.times[j][0]].id)) return new Date(d.time.getTime() + (t.times[j][1] - t.times[i][1]) * 1000);
+    }
+    return null;
+  };
   const trips = [];
-  for (const d of upcomingDepartures(fromRaw, now)) {
-    const arrival = arrivals.get(`${d.tripId}|${d.day}`);
-    if (!arrival || arrival.time <= d.time) continue;
+  for (const d of fromDeps) {
+    const arrivalTime = arrivals.get(`${d.tripId}|${d.day}`) || arrivalFromRoute(d);
+    if (!arrivalTime || arrivalTime <= d.time) continue;
     const dep = resolveDeparture(d, now); // null si le bus est déjà passé
     if (!dep) continue;
     const delay = dep.prediction ? dep.prediction.delay : null;
     trips.push({
       departure: dep.expected,
       scheduled: d.time,
-      arrival: new Date(arrival.time.getTime() + (delay || 0) * 1000),
+      arrival: new Date(arrivalTime.getTime() + (delay || 0) * 1000),
       delay,
       routeId: d.routeId,
       headsign: d.headsign,
@@ -346,7 +368,7 @@ async function renderTrip() {
           · ${tripDelayHtml(t)}</small>
       </span>
       <span class="trip-in">${countdown(minutesBetween(t.departure, now))}</span>`;
-    li.addEventListener("click", () => openTripBus(fromId, t.routeId));
+    makeClickable(li, () => openTripBus(fromId, t.routeId));
     list.appendChild(li);
   }
 }
@@ -372,7 +394,7 @@ async function renderFavoriteStops() {
   const container = $("fav-stops");
   const stops = favorites.stops.map((id) => state.stops.find((s) => s.id === id)).filter(Boolean);
   if (stops.length === 0) {
-    container.innerHTML = `<p class="empty fav-hint">Touche l’étoile dans la fiche d’un arrêt pour le suivre ici.</p>`;
+    container.innerHTML = `<p class="card empty fav-empty">Touche l'étoile dans la fiche d'un arrêt pour voir ici ses prochains passages.</p>`;
     return;
   }
   const now = new Date();
@@ -409,7 +431,7 @@ async function renderFavoriteStops() {
   container.innerHTML = cards.join("");
   // Toucher une carte ouvre l'arrêt sur la carte
   for (const card of container.querySelectorAll(".fav-card[data-stop]")) {
-    card.addEventListener("click", () => {
+    makeClickable(card, () => {
       showView("map");
       openStop(state.stops.find((s) => s.id === card.dataset.stop));
     });
@@ -422,7 +444,7 @@ function renderFavoriteLines() {
   const routes = state.routes.filter((r) => isFavorite("lines", r.id))
     .sort((a, b) => a.short.localeCompare(b.short, "fr", { numeric: true }));
   if (routes.length === 0) {
-    list.innerHTML = `<li class="empty">Touche l'étoile d'une ligne dans l'onglet Arrêts pour la suivre ici.</li>`;
+    list.innerHTML = `<li class="empty">Touche l'étoile d'une ligne (onglet Arrêts › Lignes) pour la suivre ici.</li>`;
     return;
   }
   list.innerHTML = "";
@@ -487,7 +509,7 @@ function setupStopPicker(input, results, onPick) {
       const li = document.createElement("li");
       li.innerHTML = `${escapeHtml(stop.name)} <span class="city">· ${escapeHtml(stop.city)}</span>
         <span class="badges">${stop.lines.map((id) => badgeHtml(state.routesById[id])).join("")}</span>`;
-      li.addEventListener("click", () => {
+      makeClickable(li, () => {
         input.value = stop.name;
         results.innerHTML = "";
         onPick(stop);
@@ -582,7 +604,8 @@ function setupTrip() {
     openStop(stopById(trip.direction === "aller" ? current.a.stop : current.b.stop));
   });
   // Met à jour le compte à rebours toutes les 30 s
-  setInterval(() => { if (state.view === "trip") renderTrip(); }, 30000);
+  setInterval(() => { if (state.view === "trip" && !document.hidden) renderTrip(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.view === "trip") renderTrip(); });
 }
 
 // Choisit le sens du trajet selon la position : on part du lieu dont l'arrêt est le plus proche

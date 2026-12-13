@@ -13,6 +13,7 @@
 "use strict";
 
 const SCHEDULE_COLORS = ["#C0392B", "#2E7D32", "#5E35B1", "#0277BD", "#B7791F", "#546E7A"];
+const COLOR_NAMES = { "#C0392B": "rouge", "#2E7D32": "vert", "#5E35B1": "violet", "#0277BD": "bleu", "#B7791F": "ocre", "#546E7A": "gris" };
 const DAY_NAMES = ["", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const DAY_SHORT = ["", "L", "M", "M", "J", "V", "S", "D"];
 const WEEK_MS = 7 * 86400000;
@@ -286,7 +287,7 @@ function renderSchedule() {
       li.style.setProperty("--c", e.color);
       li.innerHTML = `<span class="sched-time">${e.start}<small>${e.end}</small></span>
         <span class="sched-title">${escapeHtml(e.title)}<small>${p ? escapeHtml(p.here.name) : "trajet supprimé"}${e.every > 1 ? ` · ${repeatText(e)}` : ""}${e.where ? ` · ${escapeHtml(e.where)}` : ""}</small></span>`;
-      li.addEventListener("click", () => {
+      makeClickable(li, () => {
         if (e.sourceId) openIcsImporter(ics.sources.find((s) => s.id === e.sourceId));
         else openScheduleEditor(e);
       });
@@ -379,8 +380,9 @@ function renderDayChips(days) {
     b.textContent = DAY_SHORT[d];
     b.title = DAY_NAMES[d];
     b.dataset.day = d;
-    b.classList.toggle("on", days.includes(d));
-    b.addEventListener("click", () => b.classList.toggle("on"));
+    b.setAttribute("aria-label", DAY_NAMES[d]);
+    setOn(b, days.includes(d));
+    b.addEventListener("click", () => setOn(b, !b.classList.contains("on")));
     box.appendChild(b);
   }
 }
@@ -393,10 +395,10 @@ function renderColorChips(color) {
     b.type = "button";
     b.style.background = c;
     b.dataset.color = c;
-    b.setAttribute("aria-label", "Couleur");
-    b.classList.toggle("on", c === color);
+    b.setAttribute("aria-label", `Couleur ${COLOR_NAMES[c] || ""}`.trim());
+    setOn(b, c === color);
     b.addEventListener("click", () => {
-      box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      box.querySelectorAll("button").forEach((x) => setOn(x, x === b));
     });
     box.appendChild(b);
   }

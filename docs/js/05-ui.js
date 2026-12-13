@@ -19,8 +19,10 @@ function applyTheme() {
   const changed = document.documentElement.dataset.theme !== theme;
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]').content = THEME_BAR_COLORS[theme];
-  document.querySelectorAll("#theme-choice button").forEach((b) =>
-    b.classList.toggle("active", b.dataset.themeChoice === pref));
+  document.querySelectorAll("#theme-choice button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.themeChoice === pref);
+    b.setAttribute("aria-pressed", b.dataset.themeChoice === pref ? "true" : "false");
+  });
   // Le fond de carte a son propre style clair ou sombre
   if (changed && baseMap) baseMap.getMaplibreMap().setStyle(mapStyleUrl());
 }

@@ -134,7 +134,7 @@ function renderStartSteps() {
     li.innerHTML = `<span class="step-num">${s.done ? `<svg class="ico"><use href="#i-check"/></svg>` : i + 1}</span>
       <span class="step-text"><b>${s.title}</b><small>${s.text}</small></span>
       ${s.done ? "" : `<svg class="ico step-go"><use href="#i-chevron-right"/></svg>`}`;
-    if (!s.done) li.addEventListener("click", s.action);
+    if (!s.done) makeClickable(li, s.action);
     list.appendChild(li);
   });
   $("start-count").textContent = `${steps.length - left} sur ${steps.length}`;

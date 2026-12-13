@@ -189,7 +189,8 @@ async function fetchIcs(url) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error({ "not-ics": "Ce lien ne renvoie pas un calendrier .ics.", "too-big": "Calendrier trop gros.",
-      "bad-url": "Lien invalide (il doit commencer par https:// ou webcal://)." }[body.error]
+      "bad-url": "Lien invalide (il doit commencer par https:// ou webcal://).",
+      "too-many": "Trop de téléchargements d'affilée : réessaie dans une heure." }[body.error]
       || `Téléchargement impossible (${body.error || response.status}).`);
   }
   return body.text;
@@ -282,11 +283,11 @@ function fillIcsSetup() {
     const b = document.createElement("button");
     b.type = "button";
     b.style.background = c;
-    b.setAttribute("aria-label", "Couleur");
-    b.classList.toggle("on", c === d.color);
+    b.setAttribute("aria-label", `Couleur ${COLOR_NAMES[c] || ""}`.trim());
+    setOn(b, c === d.color);
     b.addEventListener("click", () => {
       d.color = c;
-      colors.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      colors.querySelectorAll("button").forEach((x) => setOn(x, x === b));
     });
     colors.appendChild(b);
   }
@@ -367,7 +368,7 @@ function renderIcsSources() {
     li.style.setProperty("--c", s.color);
     li.innerHTML = `<svg class="ico"><use href="#i-calendar"/></svg><span>${escapeHtml(s.name)}
       <small>${escapeHtml(icsSummary(s.events.filter((e) => !s.hidden.includes(e.title))))} · ${p ? escapeHtml(p[s.side].name) : "lieu à choisir"}${s.url ? " · mis à jour chaque jour" : ""}</small></span>`;
-    li.addEventListener("click", () => openIcsImporter(s));
+    makeClickable(li, () => openIcsImporter(s));
     box.appendChild(li);
   }
 }

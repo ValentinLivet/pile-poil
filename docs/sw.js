@@ -1,33 +1,34 @@
-// Service worker : un petit programme que le navigateur garde en arriÃ¨re-plan.
-// Il intercepte les tÃ©lÃ©chargements de l'appli pour la faire marcher sans rÃ©seau
-// (carte des lignes, arrÃªts et horaires thÃ©oriques ; pas le fond de carte ni le temps rÃ©el).
+// Service worker : un petit programme que le navigateur garde en arrière-plan.
+// Il intercepte les téléchargements de l'appli pour la faire marcher sans réseau
+// (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
-// Ã€ augmenter quand on change la liste APP_SHELL ou la stratÃ©gie ci-dessous
-const CACHE = "pile-poil-v11";
+// À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
+const CACHE = "pile-poil-v12";
 const PUSH_CONFIG = "pile-poil-push"; // adresse du serveur d'alertes + identifiant (écrit par js/09d-alerts.js)
 
-// Fichiers indispensables, tÃ©lÃ©chargÃ©s dÃ¨s l'installation
+// Fichiers indispensables, téléchargés dès l'installation
 const APP_SHELL = [
   "./",
   "index.html",
-  "manifest.webmanifest?v=4",
+  "manifest.webmanifest?v=5",
   "icons/icon-192.png",
   "icons/logo.svg",
   "data/routes.json",
   "data/stops.json",
   "data/calendar.json",
   "data/meta.json",
-  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
-  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "data/map-light.json",
   "data/map-dark.json",
-  "https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css",
-  "https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js",
-  "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js",
+  // Bibliothèques de carte, hébergées avec l'appli (version dans le nom du dossier)
+  "vendor/leaflet-1.9.4/leaflet.css",
+  "vendor/leaflet-1.9.4/leaflet.js",
+  "vendor/maplibre-gl-5.24.1/maplibre-gl.css",
+  "vendor/maplibre-gl-5.24.1/maplibre-gl.js",
+  "vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js",
 ];
 
-// Fichiers de l'appli citÃ©s dans index.html avec leur version (js/â€¦?v=N, style.css?v=N) :
-// lus directement dans la page, pour ne pas avoir Ã  tenir une deuxiÃ¨me liste ici.
+// Fichiers de l'appli cités dans index.html avec leur version (js/…?v=N, style.css?v=N) :
+// lus directement dans la page, pour ne pas avoir à tenir une deuxième liste ici.
 async function versionedFiles() {
   const html = await (await fetch("index.html", { cache: "reload" })).text();
   return [...html.matchAll(/(?:src|href)="([^":]+\?v=\d+)"/g)].map((m) => m[1]);
@@ -35,7 +36,7 @@ async function versionedFiles() {
 
 self.addEventListener("install", (event) => {
   // cache: "reload" : on prend les fichiers sur le serveur, pas dans le cache du navigateur
-  // (sinon on pouvait mettre en mÃ©moire une ancienne version, ex. l'ancien nom dans le manifeste)
+  // (sinon on pouvait mettre en mémoire une ancienne version, ex. l'ancien nom dans le manifeste)
   event.waitUntil(caches.open(CACHE).then(async (cache) => {
     const files = [...new Set([...APP_SHELL, ...(await versionedFiles())])];
     await cache.addAll(files.map((url) => new Request(url, { cache: "reload" })));
@@ -43,7 +44,7 @@ self.addEventListener("install", (event) => {
   self.skipWaiting(); // la nouvelle version prend la main sans attendre
 });
 
-// Un fichier versionnÃ© (?v=N) remplace ses anciennes versions dans le cache (sinon elles s'accumulent)
+// Un fichier versionné (?v=N) remplace ses anciennes versions dans le cache (sinon elles s'accumulent)
 async function dropOldVersions(cache, url) {
   if (!url.searchParams.has("v")) return;
   for (const old of await cache.keys()) {
@@ -67,14 +68,14 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
 
-  // DonnÃ©es en direct (bus, vÃ©los, autopartage) et fond de carte : toujours le rÃ©seau, jamais de cache.
-  // Seuls nos propres fichiers et la bibliothÃ¨que Leaflet (unpkg) passent par le cache.
-  if (url.origin !== self.location.origin && url.hostname !== "unpkg.com") return;
+  // Données en direct (bus, vélos, autopartage) et fond de carte : toujours le réseau, jamais de cache.
+  // Seuls nos propres fichiers (appli, données, bibliothèques de carte) passent par le cache.
+  if (url.origin !== self.location.origin) return;
 
-  // Page principale : rÃ©seau d'abord (pour avoir les mises Ã  jour), cache si hors ligne
+  // Page principale : réseau d'abord (pour avoir les mises à jour), cache si hors ligne
   if (request.mode === "navigate") {
     event.respondWith(
-      // cache: "no-cache" : on redemande toujours au serveur si la page a changÃ©
+      // cache: "no-cache" : on redemande toujours au serveur si la page a changé
       fetch(request, { cache: "no-cache" })
         .then((response) => {
           const copy = response.clone();
@@ -86,8 +87,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Le reste (JS, CSS, icÃ´nes, donnÃ©es) : rÃ©ponse immÃ©diate depuis le cache,
-  // et mise Ã  jour du cache en arriÃ¨re-plan ("stale-while-revalidate")
+  // Le reste (JS, CSS, icônes, données) : réponse immédiate depuis le cache,
+  // et mise à jour du cache en arrière-plan ("stale-while-revalidate")
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(request);

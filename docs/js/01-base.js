@@ -38,6 +38,12 @@ const mapStyleUrl = () => new URL(`data/map-${currentTheme()}.json`, location.hr
 let baseMap = null;
 if (window.maplibregl && L.maplibreGL) {
   baseMap = L.maplibreGL({ style: mapStyleUrl() }).addTo(map);
+  // Quelques types de lieux n'ont pas d'icône dans le jeu d'icônes d'OpenFreeMap : image vide
+  // (sinon MapLibre écrit un avertissement par icône manquante dans la console)
+  const gl = baseMap.getMaplibreMap();
+  if (gl) gl.on("styleimagemissing", (e) => {
+    if (!gl.hasImage(e.id)) gl.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+  });
 } else {
   // Secours si MapLibre n'a pas pu se charger : l'ancien fond OpenStreetMap en images
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
@@ -83,9 +89,31 @@ function routeCategory(route) {
   return "suburbain";
 }
 
+// Élément cliquable qui n'est pas un <button> (ligne de liste, carte) : annoncé comme un bouton par les lecteurs
+// d'écran (TalkBack, VoiceOver) et utilisable au clavier (Entrée ou Espace)
+function makeClickable(el, onClick) {
+  el.setAttribute("role", "button");
+  el.tabIndex = 0;
+  el.addEventListener("click", onClick);
+  el.addEventListener("keydown", (e) => {
+    if (e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(e); }
+  });
+}
+
+// Bouton à deux états (onglet, jour, couleur…) : style « on » + état lu par les lecteurs d'écran
+function setOn(button, on) {
+  button.classList.toggle("on", on);
+  button.setAttribute("aria-pressed", on ? "true" : "false");
+}
+
+// Couleur CSS sûre (« #RGB » ou « #RRGGBB ») : protège le style en ligne contre des données inattendues
+function safeColor(value, fallback) {
+  return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(value)) ? value : fallback;
+}
+
 function badgeHtml(route) {
   if (!route) return "";
-  return `<span class="badge" style="background:${route.color};color:${route.text}">${route.short}</span>`;
+  return `<span class="badge" style="background:${safeColor(route.color, "#666")};color:${safeColor(route.text, "#fff")}">${escapeHtml(route.short)}</span>`;
 }
 
 // Enlève accents et majuscules pour la recherche ("Sévenans" == "sevenans")
@@ -105,6 +133,13 @@ function gtfsDate(date) {
 }
 
 // Un service circule-t-il ce jour-là ? (règles GTFS calendar + calendar_dates)
+// Origine des heures GTFS d'un jour de service : « midi moins 12 h », et non minuit. Les deux sont identiques
+// sauf les jours de changement d'heure (fin mars, fin octobre), où partir de minuit décalerait d'une heure
+// tous les passages après 3 h du matin. day : n'importe quel moment de ce jour (heure locale).
+function serviceBase(day) {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12).getTime() - 12 * 3600000;
+}
+
 function serviceRunsOn(serviceId, date) {
   const service = state.calendar[serviceId];
   if (!service) return false;

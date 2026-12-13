@@ -16,7 +16,8 @@ Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfig
 - L'API temps réel Optymo renvoie `access-control-allow-origin: *` : le navigateur peut l'appeler directement,
   donc pas de backend FastAPI. Si Optymo bloque un jour ce CORS : ajouter un petit proxy Cloudflare Worker (gratuit).
 - Front : site statique HTML/CSS/JavaScript simple, sans outil de build (pas de Vite, pas de framework),
-  dans le dossier `docs/`. Carte Leaflet (chargée depuis le CDN unpkg) + tuiles OpenStreetMap.
+  dans le dossier `docs/`. Carte Leaflet + MapLibre (fond vectoriel OpenFreeMap), bibliothèques hébergées dans `docs/vendor/`
+  (copiées depuis npm, empreintes vérifiées ; version dans le nom du dossier).
 - Hébergement : GitHub Pages (gratuit), servi depuis le dossier `docs/` de la branche `main`.
   Dépôt public : https://github.com/ValentinLivet/pile-poil
   Site en ligne : https://valentinlivet.github.io/pile-poil/ (mis à jour ~1 min après chaque `git push`)
@@ -72,7 +73,7 @@ Direction (2026-12-12) : appli GÉNÉRALE et personnalisable, RIEN de préconfig
 5. Autopartage (ALS) : GBFS https://data.optymo.fr/als/ (CORS *), 53 stations, ~1 voiture par station,
    `num_bikes_available` = nombre de voitures, `vehicle_types_available` = modèles. Noms = codes ("PAR30") :
    l'appli affiche l'arrêt de bus le plus proche.
-   Le service worker ne met JAMAIS en cache les données d'un autre domaine (sauf Leaflet sur unpkg).
+   Le service worker ne met JAMAIS en cache les données d'un autre domaine.
 6. Info trafic : flux RSS https://www.optymo.fr/infos_trafic/feed/ (avec le / final, sinon redirection ; CORS *).
    Par perturbation : <title>, <link>, description HTML (.feed-description = date sans année, .info-lignes strong =
    lignes "21,22,23"). Détail = paragraphes <p> de .wysiwyg sur la page <link> (lus en texte seul, jamais insérés en HTML).
@@ -244,7 +245,22 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   + explications iPhone/Android). « Signaler un problème » → POST /feedback du Worker (table D1 feedback, privée,
   5/h/IP). La tâche GitHub quotidienne ouvre un ticket « Nouveaux messages dans l'appli » (nombre seulement). Lire :
   cd push-worker ; npx wrangler d1 execute pile-poil-alertes --remote --command "SELECT * FROM feedback WHERE read = 0"
-  puis UPDATE feedback SET read = 1.
+  puis UPDATE feedback SET read = 1 (les messages lus sont effacés automatiquement au bout de 6 mois).
+
+## Révision complète (2026-12-13)
+- Trajets directs vers un terminus (ou arrêt « descente seulement ») : findTrips lit l'arrivée dans data/trips/<ligne>.json
+  quand l'arrêt B n'a pas de départ pour ce bus (avant : seulement des correspondances proposées).
+- Heures GTFS comptées depuis « midi moins 12 h » (serviceBase dans 01-base.js) : sinon décalage d'1 h les jours
+  de changement d'heure. Toujours utiliser serviceBase(jour) + secondes, jamais minuit + secondes.
+- Serveur d'alertes : corps lu jusqu'à 256 Ko (avant 32 Ko : un emploi du temps avec correspondances était refusé),
+  JSON objet obligatoire, limites par IP et par heure (table D1 hits, empreinte salée, effacée après 1 h :
+  sync 300, ics 120, feedback 10, test 20), 500 messages non lus maximum, erreurs sans détail (détail dans les logs).
+- Collecteur : jeton /export comparé en temps constant.
+- Appli : données externes échappées (badgeHtml + safeColor, noms de ligne, info-bulles d'arrêt, vélos),
+  réglages d'alertes vérifiés à la lecture, écran « Impossible de charger » avec Réessayer, version dans Réglages,
+  aperçu de lien (Open Graph), noscript, aria-pressed sur les boutons à deux états (setOn), libellés des champs,
+  avertissements MapLibre supprimés (style : coalesce sur rank/ref_length ; icônes manquantes = image vide).
+- README.md public (présentation, vie privée, architecture, licences).
 
 ## Reste à faire (noté le 2026-12-13, alertes validées sur le téléphone)
 ### Limites actuelles des alertes

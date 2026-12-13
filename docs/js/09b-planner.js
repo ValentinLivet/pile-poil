@@ -129,7 +129,7 @@ const placeEditor = { place: null, point: null, kind: "other" };
 
 function setPlaceKind(kind) {
   placeEditor.kind = kind;
-  for (const b of document.querySelectorAll("#place-kinds button")) b.classList.toggle("on", b.dataset.kind === kind);
+  for (const b of document.querySelectorAll("#place-kinds button")) setOn(b, b.dataset.kind === kind);
   $("place-label").hidden = kind !== "other";
 }
 
@@ -313,7 +313,7 @@ function attachPlaceSearch(input, list, onChoose, { position = true, saved = tru
     const li = document.createElement("li");
     li.className = "place-option";
     li.innerHTML = `<span class="place-ico">${icon}</span><span class="place-text">${html}</span>`;
-    li.addEventListener("click", onClick);
+    makeClickable(li, onClick);
     list.appendChild(li);
   };
   const render = async () => {
@@ -388,7 +388,7 @@ function quaysNear(point, radius) {
 
 // Heure (Date) d'un passage : jour de service + secondes depuis minuit
 function serviceTime(serviceDay, seconds) {
-  return new Date(serviceDay.getTime() + seconds * 1000);
+  return new Date(serviceBase(serviceDay) + seconds * 1000);
 }
 
 // Retard temps réel du voyage s'il est suivi (secondes), sinon null
@@ -606,7 +606,7 @@ async function twoTransferJourneys(from, to, when, radius = PLAN.walkMax) {
     for (const entry of activeTrips(route, when)) {
       const times = entry.trip.times;
       const delay = (liveDelay(entry.trip.tripId, entry.offset) || 0) * 1000;
-      const base = entry.day.getTime() + delay;
+      const base = serviceBase(entry.day) + delay;
       const last = base + times[times.length - 1][1] * 1000;
       const first = base + times[0][1] * 1000;
       if (last < when.getTime() || first > horizon) continue;
@@ -1128,7 +1128,7 @@ async function runPlanner() {
     out.innerHTML = results.map((j, i) => journeyHtml(j, i, now)).join("");
     // Toute la carte du trajet est cliquable (sauf le lien Google Maps, qui garde son rôle)
     for (const card of out.querySelectorAll(".journey")) {
-      card.addEventListener("click", (event) => {
+      makeClickable(card, (event) => {
         if (event.target.closest("a")) return;
         showJourneyOnMap(results[+card.dataset.index]);
       });
@@ -1150,7 +1150,7 @@ async function runPlanner() {
 }
 
 function renderModeTabs() {
-  for (const b of document.querySelectorAll("#plan-modes button")) b.classList.toggle("on", b.dataset.mode === planner.mode);
+  for (const b of document.querySelectorAll("#plan-modes button")) setOn(b, b.dataset.mode === planner.mode);
 }
 
 // Ouvre l'écran : départ = ma position par défaut (comme dans une appli de cartes)

@@ -125,7 +125,7 @@ function availabilityClass(kind, count, open) {
 function sharingMarker(kind, station) {
   const st = station.status;
   const open = !st || (st.is_installed && st.is_renting);
-  const count = st ? st.num_bikes_available : "?";
+  const count = st && Number.isFinite(Number(st.num_bikes_available)) ? Number(st.num_bikes_available) : "?";
   const cls = availabilityClass(kind, st ? count : 1, open);
   // Station de voitures vide : simple petit point gris, pour ne pas encombrer la carte
   const empty = kind === "cars" && cls === "none";
@@ -159,7 +159,7 @@ function sharingPopup(kind, station) {
         <button class="share-help" data-kind="bikes">Comment ça marche ?</button>
       </div>`;
   }
-  const where = station.near ? `près de ${station.near}` : "";
+  const where = station.near ? `près de ${station.near}` : ""; // échappé à l'affichage
   const cars = st && st.vehicle_types_available ? st.vehicle_types_available.filter((v) => v.count > 0) : [];
   const list = cars.length
     ? cars.map((v) => {

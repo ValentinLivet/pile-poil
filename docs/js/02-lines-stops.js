@@ -103,7 +103,7 @@ function renderLineList() {
       <label>
         <input type="checkbox" class="switch" aria-label="Afficher sur la carte" ${state.visibleRoutes.has(route.id) ? "checked" : ""}>
         ${badgeHtml(route)}
-        <span class="line-name">${route.long}</span>
+        <span class="line-name">${escapeHtml(route.long)}</span>
       </label>
       <button class="icon-btn star${fav ? " on" : ""}" aria-label="Ligne favorite">${starHtml(fav)}</button>`;
     li.querySelector("input").addEventListener("change", (e) => {
@@ -149,7 +149,7 @@ function renderStops() {
     L.circleMarker([stop.lat, stop.lon], {
       renderer: canvas, radius: 5, weight: 2, color, fillColor: "#fff", fillOpacity: 1,
     })
-      .bindTooltip(stop.name, { direction: "top", offset: [0, -4] })
+      .bindTooltip(escapeHtml(stop.name), { direction: "top", offset: [0, -4] })
       .on("click", () => openStop(stop))
       .addTo(state.stopLayer);
   }
@@ -169,7 +169,7 @@ function stopRow(stop, extra = "") {
   li.innerHTML = `<div class="stop-info"><div>${escapeHtml(stop.name)} <span class="city">· ${escapeHtml(stop.city)}</span>${extra}</div>
     <div class="badges">${stop.lines.map((id) => badgeHtml(state.routesById[id])).join("")}</div></div>
     <button class="icon-btn star${fav ? " on" : ""}" aria-label="${fav ? "Retirer des" : "Ajouter aux"} arrêts favoris">${starHtml()}</button>`;
-  li.querySelector(".stop-info").addEventListener("click", () => {
+  makeClickable(li.querySelector(".stop-info"), () => {
     showView("map");
     openStop(stop);
   });
@@ -232,7 +232,7 @@ function renderStopSearch() {
 
 function setStopsTab(tab) {
   stopsView.tab = tab;
-  for (const b of document.querySelectorAll("#stops-tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
+  for (const b of document.querySelectorAll("#stops-tabs button")) setOn(b, b.dataset.tab === tab);
   $("stops-pane").hidden = tab !== "stops";
   $("lines-pane").hidden = tab !== "lines";
   $("search").placeholder = tab === "stops" ? "Chercher un arrêt ou une ville" : "Chercher une ligne (numéro ou nom)";

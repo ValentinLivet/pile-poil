@@ -931,3 +931,19 @@ input.switch:checked { background: var(--brand); }
 .backup-btns { display: flex; gap: 8px; }
 .backup-status { flex-basis: 100%; margin: 4px 0 0; }
 .backup-status:empty { display: none; }
+
+/* Favoris vides : même carte pour les arrêts et les lignes */
+.fav-empty { margin: 0; padding: 14px; font-size: 14px; }
+/* Écran d'erreur au chargement */
+.load-error { position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center; padding: 24px; background: var(--page); }
+.load-error[hidden] { display: none; }
+.load-error-card { max-width: 340px; text-align: center; }
+.load-error-card > .ico { width: 48px; height: 48px; color: var(--muted); }
+.load-error-card h2 { margin: 12px 0 8px; font-size: 20px; }
+.load-error-card p { color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
+.noscript { position: fixed; inset: 0; z-index: 5000; margin: 0; padding: 40px 24px; background: var(--page); color: var(--fg); text-align: center; }
+/* Contour visible pour la navigation au clavier (pas au toucher) sur les éléments rendus cliquables */
+[role="button"]:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--early); outline-offset: 2px;
+}
+[role="button"] { cursor: pointer; }

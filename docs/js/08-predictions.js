@@ -69,7 +69,7 @@ function matchVehicle(vehicle, route, now) {
 
   for (const day of [-1, 0]) { // hier (bus après minuit) et aujourd'hui
     const serviceDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day);
-    const seenSec = (seen - serviceDay) / 1000;
+    const seenSec = (seen - serviceBase(serviceDay)) / 1000;
     for (const trip of candidates) {
       const times = trip.times;
       if (seenSec < times[0][1] - 30 * 60 || seenSec > times[times.length - 1][1] + 30 * 60) continue;

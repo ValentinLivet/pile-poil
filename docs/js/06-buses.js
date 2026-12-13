@@ -72,8 +72,8 @@ async function fetchRealtime() {
 // pour montrer dans quel sens il roule
 function busIcon(vehicle) {
   const route = state.routesById[vehicle.routeId];
-  const bg = route ? route.color : "#666";
-  const fg = route ? route.text : "#fff";
+  const bg = safeColor(route && route.color, "#666");
+  const fg = safeColor(route && route.text, "#fff");
   const label = escapeHtml(route ? route.short : vehicle.routeId);
   return L.divIcon({
     className: "",

@@ -8,24 +8,33 @@
   <meta name="color-scheme" content="light dark">
   <!-- Sécurité (CSP) : le navigateur refuse tout code ou toute connexion hors de cette liste.
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=77"></script>
-  <title>Pile Poil</title>
+  <script src="js/00-theme.js?v=82"></script>
+  <title>Pile Poil · bus de Belfort en temps réel</title>
+  <meta name="description" content="Les bus Optymo de Belfort en temps réel : carte, horaires, trajets avec l'heure pour partir pile à l'heure, et alertes de départ. Gratuit, sans compte.">
+  <!-- Aperçu quand on partage le lien (messageries, réseaux) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Pile Poil · le bus, pile à l'heure">
+  <meta property="og:description" content="Les bus de Belfort en temps réel, l'heure pour partir et des alertes. Gratuit, sans compte, s'installe depuis le navigateur.">
+  <meta property="og:url" content="https://valentinlivet.github.io/pile-poil/">
+  <meta property="og:image" content="https://valentinlivet.github.io/pile-poil/icons/icon-512.png">
+  <meta name="twitter:card" content="summary">
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
-  <link rel="manifest" href="manifest.webmanifest?v=4">
+  <link rel="manifest" href="manifest.webmanifest?v=5">
   <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <!-- Leaflet : bibliothèque de carte interactive (gratuite, légère, standard pour OpenStreetMap) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- MapLibre : dessine le fond de carte "vectoriel" (net à tous les zooms, couleurs choisies par nous) -->
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
+  <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=47">
+  <link rel="stylesheet" href="style.css?v=50">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -149,16 +158,16 @@
     <fieldset class="place">
       <legend>Lieu 1</legend>
       <div id="trip-a-places" class="trip-places"></div>
-      <input id="trip-a-name" type="text" maxlength="30" placeholder="Nom (ex. Maison)" autocomplete="off">
-      <input id="trip-a-stop" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
+      <input id="trip-a-name" aria-label="Nom du lieu 1" type="text" maxlength="30" placeholder="Nom (ex. Maison)" autocomplete="off">
+      <input id="trip-a-stop" aria-label="Arrêt du lieu 1" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-a-results" class="picker-results"></ul>
       <label>Temps pour rejoindre l'arrêt <input id="trip-a-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
     </fieldset>
     <fieldset class="place">
       <legend>Lieu 2</legend>
       <div id="trip-b-places" class="trip-places"></div>
-      <input id="trip-b-name" type="text" maxlength="30" placeholder="Nom (ex. Travail)" autocomplete="off">
-      <input id="trip-b-stop" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
+      <input id="trip-b-name" aria-label="Nom du lieu 2" type="text" maxlength="30" placeholder="Nom (ex. Travail)" autocomplete="off">
+      <input id="trip-b-stop" aria-label="Arrêt du lieu 2" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-b-results" class="picker-results"></ul>
       <label>Temps pour rejoindre l'arrêt <input id="trip-b-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
     </fieldset>
@@ -176,7 +185,7 @@
       <h2 id="sched-editor-title">Nouvel horaire</h2>
       <button id="btn-cancel-sched" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
     </div>
-    <input id="sched-title" type="text" maxlength="40" placeholder="Nom (ex. Maths, Travail, Sport…)" autocomplete="off">
+    <input id="sched-title" aria-label="Nom de l'horaire" type="text" maxlength="40" placeholder="Nom (ex. Maths, Travail, Sport…)" autocomplete="off">
     <label class="sched-label">Où ?</label>
     <select id="sched-where" class="sched-select"></select>
     <label class="sched-label">Quels jours ?</label>
@@ -197,7 +206,7 @@
       <select id="sched-anchor" class="sched-select"></select>
     </div>
     <label class="sched-label">Jusqu'au <small>(facultatif, ex. fin du semestre)</small></label>
-    <input id="sched-until" type="date">
+    <input id="sched-until" aria-label="Jusqu'au" type="date">
     <label class="sched-label">Couleur</label>
     <div id="sched-colors" class="sched-colors"></div>
     <p id="sched-error" class="editor-error"></p>
@@ -234,9 +243,9 @@
     <div id="feedback-form">
       <p class="editor-hint">Décris ce qui s'est passé (quel écran, ce que tu as touché) ou ton idée. La version de l'appli
         et le modèle de navigateur sont ajoutés automatiquement.</p>
-      <textarea id="feedback-text" rows="6" maxlength="2000" placeholder="Ex. : sur l'écran Trajet, l'heure ne se met pas à jour…"></textarea>
+      <textarea id="feedback-text" aria-label="Ton message" rows="6" maxlength="2000" placeholder="Ex. : sur l'écran Trajet, l'heure ne se met pas à jour…"></textarea>
       <label class="sched-label">Pour te répondre <small>(facultatif : prénom, e-mail…)</small></label>
-      <input id="feedback-contact" type="text" maxlength="100" autocomplete="off">
+      <input id="feedback-contact" aria-label="Pour te répondre (facultatif)" type="text" maxlength="100" autocomplete="off">
     </div>
     <p id="feedback-done" class="feedback-done" hidden>Merci ! Ton message est bien envoyé.</p>
     <p id="feedback-error" class="editor-error"></p>
@@ -255,18 +264,18 @@
       <p class="editor-hint">Ton ENT, Outlook ou Google Agenda peuvent exporter ton emploi du temps au format <b>.ics</b>.</p>
       <label class="sched-label">Lien d'abonnement <small>(conseillé : mis à jour tout seul chaque jour)</small></label>
       <div class="ics-url-row">
-        <input id="ics-url" type="url" placeholder="https://… ou webcal://…" autocomplete="off">
+        <input id="ics-url" aria-label="Lien d'abonnement du calendrier" type="url" placeholder="https://… ou webcal://…" autocomplete="off">
         <button id="btn-ics-url" class="settings-btn">Importer</button>
       </div>
       <label class="sched-label">ou un fichier .ics</label>
-      <input id="ics-file" type="file" accept=".ics,text/calendar">
+      <input id="ics-file" aria-label="Fichier .ics" type="file" accept=".ics,text/calendar">
       <p class="editor-hint">Le fichier est lu dans ton téléphone. Un lien est téléchargé via le serveur de l'appli, qui ne
         garde rien ; le lien lui-même reste dans ton téléphone.</p>
     </div>
     <div id="ics-step-setup" hidden>
       <p id="ics-summary" class="ics-summary"></p>
       <label class="sched-label">Nom</label>
-      <input id="ics-name" type="text" maxlength="40">
+      <input id="ics-name" aria-label="Nom du calendrier" type="text" maxlength="40">
       <label class="sched-label">Où ont lieu ces cours ?</label>
       <select id="ics-where" class="sched-select"></select>
       <label class="sched-label">Couleur</label>
@@ -293,8 +302,8 @@
       <button data-kind="work"><svg class="ico"><use href="#i-work"/></svg>Travail</button>
       <button data-kind="other"><svg class="ico"><use href="#i-star"/></svg>Autre</button>
     </div>
-    <input id="place-label" type="text" maxlength="30" placeholder="Nom (ex. Salle de sport)" autocomplete="off">
-    <input id="place-search" type="search" placeholder="Adresse, lieu ou arrêt" autocomplete="off">
+    <input id="place-label" aria-label="Nom du lieu" type="text" maxlength="30" placeholder="Nom (ex. Salle de sport)" autocomplete="off">
+    <input id="place-search" aria-label="Adresse, lieu ou arrêt" type="search" placeholder="Adresse, lieu ou arrêt" autocomplete="off">
     <ul id="place-search-results" class="picker-results plan-picker"></ul>
     <p id="place-editor-error" class="editor-error"></p>
     <div class="settings-actions editor-actions">
@@ -446,13 +455,18 @@
         <p>Réglages › Application › Mes réglages › <b>Sauvegarder</b> : un fichier avec tes trajets, lieux, favoris et
           emploi du temps (envoie-le-toi par e-mail ou mets-le sur ton Drive). Sur le nouveau téléphone : <b>Restaurer</b>,
           puis réactive les alertes.</p>
+        <p>Ce fichier contient ton emploi du temps et le lien privé de ton agenda : garde-le pour toi.</p>
       </details>
 
       <details class="card">
         <summary>Mes données</summary>
         <p>Pas de compte, pas de pub, pas de pistage. Tes lieux, trajets, favoris et ton emploi du temps restent dans ton
-          téléphone. Pour les alertes, seules les heures et le texte des alertes des 7 prochains jours sont envoyés au
-          serveur d'alertes (sans nom ni position). Un message « Signaler un problème » est lu par le développeur.</p>
+          téléphone.</p>
+        <p>Si tu actives les alertes, le serveur d'alertes reçoit seulement de quoi te prévenir : l'heure et le texte des
+          alertes des 7 prochains jours, et les arrêts du bus à surveiller (jamais ta position ni ton nom). Chaque alerte est
+          effacée le lendemain ; tout est effacé quand tu désactives les alertes, ou après 30 jours sans ouvrir l'appli.</p>
+        <p>Un agenda importé par lien passe par ce serveur sans y être gardé. Un message « Signaler un problème » est lu
+          par le développeur, puis effacé au bout de 6 mois.</p>
       </details>
 
       <button id="btn-help-feedback" class="settings-btn help-feedback"><svg class="ico"><use href="#i-chat"/></svg>Signaler un problème ou une idée</button>
@@ -491,7 +505,7 @@
         <div class="pause-form">
           <label>Du <input id="pause-from" type="date"></label>
           <label>au <input id="pause-to" type="date"></label>
-          <input id="pause-label" type="text" maxlength="40" placeholder="Nom (ex. Vacances de Noël)">
+          <input id="pause-label" aria-label="Nom de la période" type="text" maxlength="40" placeholder="Nom (ex. Vacances de Noël)">
           <button id="btn-pause-add" class="settings-btn">Ajouter</button>
         </div>
         <p id="pause-error" class="editor-error"></p>
@@ -527,15 +541,15 @@
       </div>
       <div class="plan-fields">
         <div class="plan-inputs">
-          <input id="plan-from" type="search" placeholder="Départ : adresse, lieu, arrêt…" autocomplete="off">
+          <input id="plan-from" aria-label="Départ" type="search" placeholder="Départ : adresse, lieu, arrêt…" autocomplete="off">
           <ul id="plan-from-results" class="picker-results plan-picker"></ul>
-          <input id="plan-to" type="search" placeholder="Où allez-vous ? Adresse, lieu, arrêt…" autocomplete="off">
+          <input id="plan-to" type="search" placeholder="Où vas-tu ? Adresse, lieu, arrêt…" aria-label="Arrivée" autocomplete="off">
           <ul id="plan-to-results" class="picker-results plan-picker"></ul>
         </div>
         <button id="plan-swap" class="hero-btn round" aria-label="Inverser départ et arrivée"><svg class="ico"><use href="#i-swap"/></svg></button>
       </div>
       <div id="plan-places" class="plan-places"></div>
-      <div id="plan-modes" class="plan-modes" role="tablist" aria-label="Mode de transport">
+      <div id="plan-modes" class="plan-modes" role="group" aria-label="Mode de transport">
         <button data-mode="all">Tous</button>
         <button data-mode="bus" aria-label="Bus"><svg class="ico"><use href="#i-bus"/></svg></button>
         <button data-mode="bike" aria-label="Vélo"><svg class="ico"><use href="#i-bike"/></svg></button>
@@ -562,11 +576,11 @@
       <h2 class="hero-title">Arrêts et lignes</h2>
       <div class="search-box">
         <svg class="ico"><use href="#i-search"/></svg>
-        <input id="search" type="search" placeholder="Chercher une ligne (numéro ou nom)" autocomplete="off">
+        <input id="search" aria-label="Chercher une ligne ou un arrêt" type="search" placeholder="Chercher une ligne (numéro ou nom)" autocomplete="off">
       </div>
-      <div id="stops-tabs" class="plan-modes stops-tabs" role="tablist">
-        <button data-tab="lines" class="on">Lignes</button>
-        <button data-tab="stops">Arrêts</button>
+      <div id="stops-tabs" class="plan-modes stops-tabs" role="group" aria-label="Afficher">
+        <button data-tab="lines" class="on" aria-pressed="true">Lignes</button>
+        <button data-tab="stops" aria-pressed="false">Arrêts</button>
       </div>
     </div>
     <div id="stops-pane" class="view-body" hidden>
@@ -667,6 +681,7 @@
           <button id="btn-install" class="settings-btn">Installer</button>
         </div>
         <div class="settings-row"><span>Horaires théoriques<small id="gtfs-validity">…</small></span></div>
+        <div class="settings-row"><span>Version de l'appli<small id="app-version">…</small></span></div>
         <div class="settings-row backup-row">
           <span>Mes réglages<small>Trajets, lieux, favoris, emploi du temps : dans un fichier, pour
             changer de téléphone</small></span>
@@ -692,6 +707,19 @@
     </div>
   </section>
 
+  <!-- Données de base introuvables (pas de réseau à la première ouverture, serveur indisponible…) -->
+  <div id="load-error" class="load-error" hidden role="alert">
+    <div class="load-error-card">
+      <svg class="ico"><use href="#i-alert"/></svg>
+      <h2>Impossible de charger l'appli</h2>
+      <p id="load-error-text">Vérifie ta connexion internet : la première ouverture en a besoin. Ensuite, les horaires
+        marchent aussi hors ligne.</p>
+      <button id="btn-load-retry" class="trip-empty-btn">Réessayer</button>
+    </div>
+  </div>
+
+  <noscript><p class="noscript">Pile Poil a besoin de JavaScript : active-le dans les réglages du navigateur.</p></noscript>
+
   <!-- ===== Barre d'onglets ===== -->
   <nav class="tabbar">
     <button data-view="trip"><svg class="ico"><use href="#i-route"/></svg>Trajet</button>
@@ -701,29 +729,29 @@
     <button data-view="settings"><svg class="ico"><use href="#i-settings"/></svg>Réglages</button>
   </nav>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  <script src="vendor/leaflet-1.9.4/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"
+  <script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"
           integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin=""></script>
   <!-- Petit pont entre Leaflet (bus, arrêts…) et MapLibre (fond de carte) -->
-  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
+  <script src="vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=77"></script>
-  <script src="js/02-lines-stops.js?v=77"></script>
-  <script src="js/03-stop-sheet.js?v=77"></script>
-  <script src="js/04-traffic.js?v=77"></script>
-  <script src="js/05-ui.js?v=77"></script>
-  <script src="js/06-buses.js?v=77"></script>
-  <script src="js/07-sharing.js?v=77"></script>
-  <script src="js/08-predictions.js?v=77"></script>
-  <script src="js/09-trip.js?v=77"></script>
-  <script src="js/09b-planner.js?v=77"></script>
-  <script src="js/09c-schedule.js?v=77"></script>
-  <script src="js/09d-alerts.js?v=77"></script>
-  <script src="js/09e-ics.js?v=77"></script>
-  <script src="js/09f-onboarding.js?v=77"></script>
-  <script src="js/09g-backup.js?v=77"></script>
-  <script src="js/10-main.js?v=77"></script>
+  <script src="js/01-base.js?v=82"></script>
+  <script src="js/02-lines-stops.js?v=82"></script>
+  <script src="js/03-stop-sheet.js?v=82"></script>
+  <script src="js/04-traffic.js?v=82"></script>
+  <script src="js/05-ui.js?v=82"></script>
+  <script src="js/06-buses.js?v=82"></script>
+  <script src="js/07-sharing.js?v=82"></script>
+  <script src="js/08-predictions.js?v=82"></script>
+  <script src="js/09-trip.js?v=82"></script>
+  <script src="js/09b-planner.js?v=82"></script>
+  <script src="js/09c-schedule.js?v=82"></script>
+  <script src="js/09d-alerts.js?v=82"></script>
+  <script src="js/09e-ics.js?v=82"></script>
+  <script src="js/09f-onboarding.js?v=82"></script>
+  <script src="js/09g-backup.js?v=82"></script>
+  <script src="js/10-main.js?v=82"></script>
 </body>
 </html>

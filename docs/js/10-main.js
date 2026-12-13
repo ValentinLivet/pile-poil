@@ -53,6 +53,9 @@ async function init() {
       ? "⚠ Les horaires de l'appli sont périmés : les heures théoriques peuvent être fausses."
       : `⚠ Les horaires de l'appli expirent le ${ymd(meta.end)}. Une mise à jour sera proposée dès qu'Optymo publiera les nouveaux.`;
   }
+  // Version de l'appli (numéro ?v= des fichiers) : affichée dans les Réglages, utile pour signaler un problème
+  const version = (document.querySelector('script[src*="10-main.js"]')?.getAttribute("src") || "").split("v=")[1] || "?";
+  $("app-version").textContent = version;
   setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
   if (!document.hidden) startRealtime();
   setupCredits();
@@ -156,4 +159,9 @@ window.addEventListener("online", () => refreshRealtime());
 init().catch((err) => {
   setStatus("Erreur de chargement");
   console.error(err);
+  // Écran clair avec un bouton pour réessayer (sinon l'appli resterait vide, sans explication)
+  if (!navigator.onLine) $("load-error-text").textContent = "Pas de connexion internet : la première ouverture en a besoin. "
+    + "Ensuite, les horaires marchent aussi hors ligne.";
+  $("load-error").hidden = false;
 });
+$("btn-load-retry").addEventListener("click", () => location.reload());

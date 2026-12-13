@@ -8,7 +8,7 @@
 function renderStopStar() {
   const fav = state.currentStop && isFavorite("stops", state.currentStop.id);
   $("btn-fav-stop").innerHTML = starHtml();
-  $("btn-fav-stop").classList.toggle("on", fav);
+  setOn($("btn-fav-stop"), fav);
   $("btn-fav-stop").setAttribute("aria-label", fav ? "Retirer des favoris" : "Ajouter aux favoris");
 }
 
@@ -147,7 +147,7 @@ function upcomingDepartures(raw, now) {
     const serviceDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     for (const [seconds, routeId, headsign, serviceId, quayId, tripId] of raw) {
       if (!serviceRunsOn(serviceId, serviceDay)) continue;
-      const time = new Date(serviceDay.getTime() + seconds * 1000);
+      const time = new Date(serviceBase(serviceDay) + seconds * 1000);
       // On garde 30 min de passages "passés" : un bus en retard peut ne pas être encore là
       if (time < now - 30 * 60 * 1000) continue;
       // day : décalage du jour de service, pour distinguer le même voyage d'un jour à l'autre
