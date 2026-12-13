@@ -19,3 +19,12 @@ CREATE TABLE IF NOT EXISTS alerts (
 --   ALTER TABLE alerts ADD COLUMN postponed INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS alerts_due ON alerts (sent, at);
 CREATE INDEX IF NOT EXISTS alerts_sub ON alerts (sub_id);
+-- Messages « Signaler un problème » (privés)
+CREATE TABLE IF NOT EXISTS feedback (
+  at INTEGER NOT NULL,
+  message TEXT NOT NULL,
+  contact TEXT NOT NULL DEFAULT '',
+  info TEXT NOT NULL DEFAULT '',   -- version de l'appli, type de téléphone, navigateur
+  ip_hash TEXT NOT NULL,           -- empreinte salée de l'IP, seulement pour limiter les abus
+  read INTEGER NOT NULL DEFAULT 0
+);

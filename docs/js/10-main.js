@@ -65,6 +65,7 @@ async function init() {
   setupPlanner();
   setupSchedule();
   setupIcs();
+  setupOnboarding();
   setupAlerts();
   $("btn-open-plan").addEventListener("click", () => openPlanner());
 
@@ -144,21 +145,8 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Service worker :", err));
 }
 
-// Chrome Android signale que l'appli est installable : on affiche notre bouton "Installer"
-let installPrompt = null;
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  installPrompt = event;
-  $("install-row").hidden = false;
-});
-$("btn-install").addEventListener("click", async () => {
-  if (!installPrompt) return;
-  installPrompt.prompt();
-  await installPrompt.userChoice;
-  installPrompt = null;
-  $("install-row").hidden = true;
-});
-window.addEventListener("appinstalled", () => ($("install-row").hidden = true));
+// Installation de l'appli (bouton des Réglages, tuto, Bien démarrer) : voir 09f-onboarding.js
+$("btn-install").addEventListener("click", installApp);
 
 // Prévient quand on est hors ligne (le temps réel et le fond de carte ne marchent plus)
 window.addEventListener("offline", () => setStatus("Hors ligne · horaires théoriques"));

@@ -70,3 +70,21 @@ jobs:
           fi
           echo "### $([ "$HEALTHY" = "true" ] && echo "✅ Collecte OK" || echo "❌ $PROBLEM")" >> "$GITHUB_STEP_SUMMARY"
           echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+
+      # Messages « Signaler un problème » envoyés depuis l'appli : on ne publie JAMAIS leur contenu ici
+      # (le dépôt est public), seulement leur nombre. Les lire : demander à Claude.
+      - name: Nouveaux retours des utilisateurs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          UNREAD=$(curl -s --max-time 20 https://pile-poil-alertes.pile-poil-collecteur.workers.dev/feedback-count | python -c "import sys, json; print(int(json.load(sys.stdin).get('unread', 0)))" || echo 0)
+          TITLE="Nouveaux messages dans l'appli"
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+                 --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          if [ "$UNREAD" -gt 0 ] && [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --body "$UNREAD message(s) « Signaler un problème » non lu(s).
+
+          Le contenu n'est pas publié ici (le dépôt est public) : demande à Claude de les lire et de les traiter.
+          Ferme ce ticket une fois lus."
+          fi
+          echo "Messages non lus : $UNREAD" >> "$GITHUB_STEP_SUMMARY"

@@ -171,6 +171,7 @@ function renderTripTabs() {
 }
 
 async function renderTrip() {
+  renderStartSteps(); // liste « Bien démarrer » (09f-onboarding.js)
   renderTripTabs();
   renderTraffic(); // bandeau info trafic : dépend du trajet affiché
   const current = activeTrip();

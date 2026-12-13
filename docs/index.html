@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=66"></script>
+  <script src="js/00-theme.js?v=69"></script>
   <title>Pile Poil</title>
   <meta name="apple-mobile-web-app-title" content="Pile Poil">
   <!-- Manifeste : nom, icône et couleurs utilisés quand l'appli est installée -->
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -73,6 +73,10 @@
       <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
       <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
       <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.3"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-9l-4.5 4v-4h-1.5z"/></symbol>
       <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-5l2-5h10l2 5v5M3 16h18M5 11h14"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></symbol>
     </defs>
   </svg>
@@ -204,6 +208,43 @@
     </div>
   </dialog>
 
+  <!-- Mini tuto (première ouverture, ou Aide › Revoir le tutoriel) -->
+  <div id="tuto" class="tuto" hidden role="dialog" aria-modal="true" aria-labelledby="tuto-title">
+    <div class="tuto-card">
+      <div id="tuto-body" class="tuto-body">
+        <div id="tuto-icon" class="tuto-icon"></div>
+        <h2 id="tuto-title"></h2>
+        <p id="tuto-text"></p>
+        <button id="tuto-install" class="settings-btn" hidden>Installer l'appli</button>
+      </div>
+      <div id="tuto-dots" class="tuto-dots"></div>
+      <div class="tuto-actions">
+        <button id="tuto-skip" class="link-btn">Passer</button>
+        <button id="tuto-next" class="trip-empty-btn">Suivant</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Signaler un problème -->
+  <dialog id="feedback-dialog" class="traffic-dialog trip-editor">
+    <div class="traffic-head">
+      <h2>Signaler un problème ou une idée</h2>
+      <button id="btn-cancel-feedback" class="icon-btn" aria-label="Fermer"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="feedback-form">
+      <p class="editor-hint">Décris ce qui s'est passé (quel écran, ce que tu as touché) ou ton idée. La version de l'appli
+        et le modèle de navigateur sont ajoutés automatiquement.</p>
+      <textarea id="feedback-text" rows="6" maxlength="2000" placeholder="Ex. : sur l'écran Trajet, l'heure ne se met pas à jour…"></textarea>
+      <label class="sched-label">Pour te répondre <small>(facultatif : prénom, e-mail…)</small></label>
+      <input id="feedback-contact" type="text" maxlength="100" autocomplete="off">
+    </div>
+    <p id="feedback-done" class="feedback-done" hidden>Merci ! Ton message est bien envoyé.</p>
+    <p id="feedback-error" class="editor-error"></p>
+    <div class="settings-actions editor-actions">
+      <button id="btn-send-feedback" class="settings-btn">Envoyer</button>
+    </div>
+  </dialog>
+
   <!-- Import d'un emploi du temps .ics -->
   <dialog id="ics-editor" class="traffic-dialog trip-editor">
     <div class="traffic-head">
@@ -299,6 +340,13 @@
         <button id="btn-new-trip" class="trip-empty-btn">Créer un trajet</button>
       </div>
     </div>
+    <div id="start-steps" class="view-body start-steps" hidden>
+      <div class="card start-card">
+        <div class="start-head"><b>Bien démarrer</b><span id="start-count"></span>
+          <button id="btn-start-hide" class="link-btn">Masquer</button></div>
+        <ul id="start-list" class="start-list"></ul>
+      </div>
+    </div>
     <div id="trip-content" class="view-body overlap">
       <button id="trip-alert" class="traffic-banner mine card" hidden></button>
       <p id="gtfs-warning" class="hint gtfs-warning" hidden></p>
@@ -310,7 +358,91 @@
       <button id="btn-open-plan" class="more">Rechercher un autre itinéraire</button>
 
       <p class="hint"><span class="live ontime"></span>heure corrigée avec la position réelle du bus.
-        Trajets, lieux et emploi du temps : onglet Réglages.</p>
+        Modifier ce trajet : crayon en haut. Lieux et autres trajets : onglet Réglages.</p>
+    </div>
+  </section>
+
+  <!-- ===== Aide (ouverte depuis les Réglages) ===== -->
+  <section id="view-help" class="view" hidden>
+    <div class="hero compact">
+      <div class="hero-top">
+        <button id="btn-help-back" class="hero-btn round" aria-label="Retour"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
+        <h2 class="hero-title plan-title">Aide</h2>
+      </div>
+    </div>
+    <div class="view-body help">
+      <button id="btn-tuto-again" class="settings-btn ghost help-tuto"><svg class="ico"><use href="#i-help"/></svg>Revoir le tutoriel</button>
+
+      <details id="help-install" class="card">
+        <summary>Installer l'appli sur mon téléphone</summary>
+        <p id="help-install-steps"></p>
+        <button id="btn-help-install" class="settings-btn" hidden>Installer maintenant</button>
+        <p>Pourquoi l'installer ? Elle s'ouvre en plein écran depuis une icône, marche sans réseau pour les horaires,
+          et peut t'envoyer des alertes (obligatoire sur iPhone pour les alertes). Rien à télécharger sur un store.</p>
+      </details>
+
+      <details class="card">
+        <summary>Lieux et trajets : quelle différence ?</summary>
+        <p><b>Un lieu</b> (Maison, Travail, la salle de sport…) est une adresse enregistrée. Il sert à chercher un
+          itinéraire en un geste, depuis n'importe où.</p>
+        <p><b>Un trajet</b> est ton aller-retour de tous les jours entre deux arrêts de bus (par exemple République ⇄ Gare). L'écran <b>Trajet</b> t'affiche en permanence l'heure limite pour partir. Si tes lieux sont enregistrés,
+          l'appli te propose les bons arrêts toute seule.</p>
+      </details>
+
+      <details class="card">
+        <summary>Comment est calculée l'heure limite pour partir ?</summary>
+        <p>Heure de passage du bus à ton arrêt, moins ton temps de marche jusqu'à l'arrêt (réglable pour chaque trajet).</p>
+        <p>Quand le bus est suivi en direct, l'heure est corrigée avec sa position réelle : <span class="delay ontime">vert</span>
+          à l'heure, <span class="delay late">orange</span> en retard, <span class="delay early">bleu</span> en avance.
+          Sinon, c'est l'<b>horaire théorique</b> publié par Optymo.</p>
+      </details>
+
+      <details class="card">
+        <summary>Ajouter mon emploi du temps</summary>
+        <p>Écran <b>Trajet</b> › <b>Mon emploi du temps</b> (ou Réglages › Mes trajets › Mon emploi du temps).</p>
+        <p><b>À la main</b> : « + Ajouter un horaire », avec les jours, les heures et la répétition (chaque semaine,
+          1 semaine sur 2…). « Dupliquer » crée vite un horaire voisin.</p>
+        <p><b>Depuis ton agenda</b> : « Importer (.ics) ». Le mieux est un <b>lien d'abonnement</b>, mis à jour tout seul chaque jour :</p>
+        <ul>
+          <li><b>Outlook</b> (sur outlook.com ou outlook.office.com, pas l'appli) : Paramètres › Calendrier › Calendriers
+            partagés › Publier un calendrier › choisis le calendrier et « titres et emplacements » › Publier › copie le lien ICS.</li>
+          <li><b>Google Agenda</b> (sur ordinateur) : Paramètres de l'agenda › « Adresse secrète au format iCal ».</li>
+          <li><b>ENT de l'école</b> : cherche « Exporter », « S'abonner » ou « iCal » dans l'emploi du temps.</li>
+        </ul>
+        <p>Les journées entières (vacances, fériés) sont ignorées : pas de cours, pas d'alerte.</p>
+      </details>
+
+      <details class="card">
+        <summary>Les alertes « pars maintenant »</summary>
+        <p>Dans <b>Mon emploi du temps</b> › <b>Alertes</b>, active « Me prévenir quand partir » et accepte les notifications.
+          « Envoyer une alerte test » vérifie que tout marche.</p>
+        <p>Une alerte avant le premier horaire de la journée, une avant le retour après le dernier. Juste avant l'envoi,
+          le serveur vérifie la position du bus : s'il est en retard, l'alerte est repoussée d'autant.</p>
+        <p><b>Rien ne s'affiche ?</b></p>
+        <ul>
+          <li>Notifications bloquées : dans Chrome, cadenas à gauche de l'adresse › Autorisations › Notifications.</li>
+          <li>Économie de batterie (Xiaomi, Huawei, Samsung…) : Paramètres du téléphone › Applis › Chrome ›
+            Économiseur de batterie › <b>Aucune restriction</b>.</li>
+          <li>Ouvre l'appli au moins une fois par semaine : c'est là qu'elle prépare les alertes des 7 jours suivants
+            (un rappel te le dit si besoin).</li>
+        </ul>
+      </details>
+
+      <details class="card">
+        <summary>Le bus n'apparaît pas en direct</summary>
+        <p>La position des bus vient du site d'Optymo (pas d'une source officielle) : elle peut avoir 20 à 40 secondes de
+          retard ou être indisponible. Un bus pas encore parti de son terminus n'est pas suivi. L'appli affiche alors
+          l'horaire théorique.</p>
+      </details>
+
+      <details class="card">
+        <summary>Mes données</summary>
+        <p>Pas de compte, pas de pub, pas de pistage. Tes lieux, trajets, favoris et ton emploi du temps restent dans ton
+          téléphone. Pour les alertes, seules les heures et le texte des alertes des 7 prochains jours sont envoyés au
+          serveur d'alertes (sans nom ni position). Un message « Signaler un problème » est lu par le développeur.</p>
+      </details>
+
+      <button id="btn-help-feedback" class="settings-btn help-feedback"><svg class="ico"><use href="#i-chat"/></svg>Signaler un problème ou une idée</button>
     </div>
   </section>
 
@@ -458,6 +590,14 @@
       </div>
       <button id="btn-share-app" class="share-app"><svg class="ico"><use href="#i-share"/></svg>
         <span>Partager l'application<small>Envoie le lien à tes amis : elle s'installe depuis le navigateur</small></span></button>
+      <div class="card settings-list help-links">
+        <button id="btn-help" class="settings-row link-row"><svg class="ico"><use href="#i-help"/></svg>
+          <span>Aide et tutoriel<small>Installer l'appli, trajets, emploi du temps, alertes…</small></span>
+          <svg class="ico"><use href="#i-chevron-right"/></svg></button>
+        <button id="btn-feedback" class="settings-row link-row"><svg class="ico"><use href="#i-chat"/></svg>
+          <span>Signaler un problème ou une idée<small>Un bug, un texte pas clair, une envie…</small></span>
+          <svg class="ico"><use href="#i-chevron-right"/></svg></button>
+      </div>
       <h3 class="section-title">Apparence</h3>
       <div class="card settings-list">
         <div class="settings-row">
@@ -511,7 +651,7 @@
         Carte : © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>,
         <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>
         © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>.<br>
-        Appli personnelle, non affiliée à Optymo.
+        Appli indépendante et gratuite, non affiliée à Optymo.
       </div>
     </div>
   </section>
@@ -533,19 +673,20 @@
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=66"></script>
-  <script src="js/02-lines-stops.js?v=66"></script>
-  <script src="js/03-stop-sheet.js?v=66"></script>
-  <script src="js/04-traffic.js?v=66"></script>
-  <script src="js/05-ui.js?v=66"></script>
-  <script src="js/06-buses.js?v=66"></script>
-  <script src="js/07-sharing.js?v=66"></script>
-  <script src="js/08-predictions.js?v=66"></script>
-  <script src="js/09-trip.js?v=66"></script>
-  <script src="js/09b-planner.js?v=66"></script>
-  <script src="js/09c-schedule.js?v=66"></script>
-  <script src="js/09d-alerts.js?v=66"></script>
-  <script src="js/09e-ics.js?v=66"></script>
-  <script src="js/10-main.js?v=66"></script>
+  <script src="js/01-base.js?v=69"></script>
+  <script src="js/02-lines-stops.js?v=69"></script>
+  <script src="js/03-stop-sheet.js?v=69"></script>
+  <script src="js/04-traffic.js?v=69"></script>
+  <script src="js/05-ui.js?v=69"></script>
+  <script src="js/06-buses.js?v=69"></script>
+  <script src="js/07-sharing.js?v=69"></script>
+  <script src="js/08-predictions.js?v=69"></script>
+  <script src="js/09-trip.js?v=69"></script>
+  <script src="js/09b-planner.js?v=69"></script>
+  <script src="js/09c-schedule.js?v=69"></script>
+  <script src="js/09d-alerts.js?v=69"></script>
+  <script src="js/09e-ics.js?v=69"></script>
+  <script src="js/09f-onboarding.js?v=69"></script>
+  <script src="js/10-main.js?v=69"></script>
 </body>
 </html>

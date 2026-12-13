@@ -834,3 +834,72 @@ input.switch:checked { background: var(--brand); }
 .ics-title small { display: block; color: var(--muted); font-size: 12px; }
 #ics-editor .editor-actions { flex-wrap: wrap; gap: 8px; }
 .settings-btn[hidden] { display: none; } /* .ghost est en inline-flex : sans ça, hidden ne cachait pas le bouton */
+
+/* ===================== Prise en main : tuto, Bien démarrer, aide, signaler ===================== */
+.tuto { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(15, 25, 38, .55); padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); animation: fade-in .25s ease-out; }
+.tuto[hidden] { display: none; }
+.tuto-card { width: 100%; max-width: 420px; background: var(--card); color: var(--fg); border-radius: 22px; padding: 26px 22px 18px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .3); text-align: center; }
+.tuto-icon { width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 24px; display: grid; place-items: center;
+  background: var(--brand); color: var(--sand); }
+.tuto-icon .ico { width: 40px; height: 40px; }
+.tuto-body h2 { margin: 0 0 8px; font-size: 21px; }
+.tuto-body p { margin: 0 auto; color: var(--muted); line-height: 1.5; max-width: 330px; }
+.tuto-install { display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--page); color: var(--fg);
+  font-size: 14px; text-align: left; }
+.tuto-body > .settings-btn { margin-top: 12px; }
+.tuto-anim { animation: tuto-in .3s ease-out; }
+@keyframes tuto-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+.tuto-dots { display: flex; gap: 7px; justify-content: center; margin: 18px 0 14px; }
+.tuto-dots span { width: 7px; height: 7px; border-radius: 4px; background: var(--line); transition: width .2s, background .2s; }
+.tuto-dots span.on { width: 22px; background: var(--brand); }
+[data-theme="dark"] .tuto-dots span.on { background: var(--sand); }
+.tuto-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tuto-actions .trip-empty-btn { margin: 0 0 0 auto; min-width: 130px; }
+.link-btn { background: none; border: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; padding: 8px 4px; }
+.link-btn[hidden] { display: none; }
+
+.start-steps { padding-bottom: 0; }
+.start-steps[hidden] { display: none; }
+.start-card { padding: 12px 14px 4px; }
+.start-head { display: flex; align-items: baseline; gap: 8px; }
+.start-head span { color: var(--muted); font-size: 13px; }
+.start-head .link-btn { margin-left: auto; font-size: 13px; padding: 0; }
+.start-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.start-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.start-list li.done { cursor: default; opacity: .6; }
+.start-list li.done b { text-decoration: line-through; }
+.step-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  background: var(--sand); color: var(--sand-ink); }
+.start-list li.done .step-num { background: var(--ok); color: #fff; }
+.step-num .ico { width: 16px; height: 16px; stroke-width: 3; }
+.step-text { flex: 1; min-width: 0; }
+.step-text small { display: block; color: var(--muted); font-size: 12.5px; }
+.step-go { width: 18px; height: 18px; color: var(--muted); }
+
+.help-links { padding: 0; margin-top: 12px; }
+.link-row { width: 100%; display: flex; align-items: center; gap: 12px; background: none; border: none; color: var(--fg); font: inherit;
+  text-align: left; cursor: pointer; }
+.link-row > .ico:first-child { width: 22px; height: 22px; flex: none; color: var(--brand); }
+[data-theme="dark"] .link-row > .ico:first-child { color: var(--sand); }
+.link-row > span { flex: 1; }
+.link-row small { display: block; color: var(--muted); font-size: 12.5px; }
+.link-row > .ico:last-child { width: 18px; height: 18px; color: var(--muted); }
+.help details { padding: 0 14px; margin-bottom: 10px; }
+.help summary { padding: 14px 0; font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+.help summary::-webkit-details-marker { display: none; }
+.help summary::after { content: "+"; font-size: 20px; line-height: 1; color: var(--muted); }
+.help details[open] summary::after { content: "–"; }
+.help details p, .help details li { line-height: 1.5; font-size: 14.5px; }
+.help details p { margin: 0 0 10px; }
+.help details ul { margin: 0 0 12px; padding-left: 20px; }
+.help details > .settings-btn { margin: 0 0 12px; }
+.help-tuto { margin: 0 0 12px; }
+.help-feedback { display: flex; align-items: center; gap: 8px; margin: 8px auto 20px; }
+.help-feedback .ico { width: 18px; height: 18px; }
+#feedback-text { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; font-size: 15px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--page); color: var(--fg); resize: vertical; }
+#feedback-contact { width: 100%; box-sizing: border-box; }
+#feedback-form[hidden], #feedback-done[hidden] { display: none; }
+.feedback-done { font-weight: 700; color: var(--ok); text-align: center; padding: 20px 0; }

@@ -238,6 +238,14 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   COUNT, UNTIL, BYDAY), EXDATE, RECURRENCE-ID, CANCELLED, heures UTC ; ignore journées entières. Cours datés gardés
   6 mois dans localStorage "icsSources" (lieu = bout d'un trajet, couleur, cours masqués) ; eventsOn() les ajoute.
 
+- Prise en main (js/09f-onboarding.js) : tuto 4 écrans à la 1re ouverture (localStorage "onboarded" ; pas montré
+  si des trajets existent), liste « Bien démarrer » en haut de l'écran Trajet (trajet, emploi du temps, alertes,
+  installation ; "startHidden"), écran Aide #view-help (Réglages › Aide et tutoriel), installation (beforeinstallprompt
+  + explications iPhone/Android). « Signaler un problème » → POST /feedback du Worker (table D1 feedback, privée,
+  5/h/IP). La tâche GitHub quotidienne ouvre un ticket « Nouveaux messages dans l'appli » (nombre seulement). Lire :
+  cd push-worker ; npx wrangler d1 execute pile-poil-alertes --remote --command "SELECT * FROM feedback WHERE read = 0"
+  puis UPDATE feedback SET read = 1.
+
 ## Reste à faire (noté le 2026-12-13, alertes validées sur le téléphone)
 ### Limites actuelles des alertes
 - Préparées pour 7 jours à chaque ouverture. FAIT : rappel « ouvre l'appli » envoyé à J+6 19 h si l'appli
@@ -260,5 +268,5 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   pour changer de téléphone sans compte ni serveur. Plus tard si besoin : synchro sans compte par code/QR,
   données chiffrées dans le téléphone. Pas de vrais comptes (RGPD, friction) tant que l'appli reste entre amis.
 - Analyse des données du collecteur vers le 9 janvier 2027 (affiner les prédictions de retard).
-- Partage aux amis puis public : relire les textes, tester le premier lancement d'un nouvel utilisateur.
+- Partage aux amis : FAIT (tuto, aide, signalement). Reste : emploi du temps relié aux trajets avec correspondance.
 - GTFS : surveiller l'expiration (la tâche hebdomadaire propose la mise à jour).

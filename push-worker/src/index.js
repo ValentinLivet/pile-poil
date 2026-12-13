@@ -304,12 +304,30 @@ async function proxyIcs(body) {
   return [{ text }, 200];
 }
 
+// ---------- « Signaler un problème » ----------
+// Messages gardés dans la base (privés : jamais publiés). Pour les lire :
+//   npx wrangler d1 execute pile-poil-alertes --remote --command "SELECT * FROM feedback WHERE read = 0"
+// GET /feedback-count (nombre non lus, sans contenu) sert à la tâche GitHub quotidienne qui prévient par un ticket.
+async function saveFeedback(request, env, body) {
+  const message = String(body.message || "").trim().slice(0, 2000);
+  if (message.length < 5) return [{ error: "too-short" }, 400];
+  // Limite anti-abus : 5 messages par heure et par adresse IP (on ne garde qu'une empreinte salée de l'IP)
+  const ip = await sha256(`${request.headers.get("CF-Connecting-IP") || "?"}|${env.VAPID_PRIVATE}`);
+  const now = Date.now();
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback WHERE ip_hash = ? AND at > ?").bind(ip, now - 3600000).first();
+  if (recent.n >= 5) return [{ error: "too-many" }, 429];
+  await env.DB.prepare("INSERT INTO feedback (at, message, contact, info, ip_hash, read) VALUES (?, ?, ?, ?, ?, 0)")
+    .bind(now, message, String(body.contact || "").trim().slice(0, 100), String(body.info || "").slice(0, 500), ip).run();
+  return [{ ok: true }, 200];
+}
+
 // ---------- API ----------
 
 async function handle(request, env, path) {
   let body;
   try { body = await request.json(); } catch { return [{ error: "bad-json" }, 400]; }
   if (path === "/ics") return proxyIcs(body); // pas d'abonnement nécessaire
+  if (path === "/feedback") return saveFeedback(request, env, body);
   let sub;
   try { sub = await authenticate(env, body); } catch (err) { return [{ error: err.message }, err.message === "forbidden" ? 403 : 400]; }
   const now = Date.now();
@@ -385,6 +403,10 @@ export default {
     const headers = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const path = new URL(request.url).pathname;
+    if (request.method === "GET" && path === "/feedback-count") {
+      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback WHERE read = 0").first();
+      return json({ unread: row.n }, 200, headers);
+    }
     if (request.method !== "POST") return json({ service: "Pile Poil — alertes", ok: true }, 200, headers);
     if (Number(request.headers.get("Content-Length") || 0) > 32768) return json({ error: "too-big" }, 413, headers);
     try {

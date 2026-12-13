@@ -46,7 +46,7 @@ function renderSettings() {
 // ---------- Onglets (barre du bas) ----------
 // La carte reste toujours en fond ; les autres onglets sont des écrans posés par-dessus.
 
-const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings", plan: "view-plan", schedule: "view-schedule" };
+const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings", plan: "view-plan", schedule: "view-schedule", help: "view-help" };
 
 function showView(name) {
   state.view = name;
@@ -58,6 +58,10 @@ function showView(name) {
   if (name === "favs") renderFavorites();
   if (name === "settings") renderSettings();
   if (name === "schedule") renderSchedule();
+  if (name === "help") renderHelp();
+  // Écrans secondaires : l'onglet de la barre du bas qui les contient reste en surbrillance
+  if (name === "help") document.querySelector('.tabbar button[data-view="settings"]')?.classList.add("active");
+  if (name === "schedule") document.querySelector('.tabbar button[data-view="trip"]')?.classList.add("active");
   if (name === "map") map.invalidateSize();
 }
 
