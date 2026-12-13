@@ -31,8 +31,10 @@ import json
 import math
 import os
 import statistics
+import subprocess
 import sys
 import unicodedata
+import urllib.error
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -154,6 +156,28 @@ def read_token():
     return token
 
 
+def http_get_json(url, token):
+    """GET avec le jeton. Si Python ne sait pas vérifier le certificat HTTPS (cas de certains PC Windows), on passe par curl."""
+    # User-Agent explicite : Cloudflare refuse (403) celui de Python par défaut
+    headers = {"Authorization": f"Bearer {token}", "User-Agent": "PilePoil-mesure/1.0"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.URLError as err:
+        if "CERTIFICATE" not in str(err).upper():
+            raise
+    # Les en-têtes passent par un fichier : le jeton ne doit pas apparaître dans la liste des processus
+    header_file = WORK / ".curl-headers"
+    header_file.write_text("".join(f"{k}: {v}\n" for k, v in headers.items()), encoding="utf-8")
+    try:
+        result = subprocess.run(["curl", "-sS", "--fail", "-H", f"@{header_file}", url], capture_output=True, timeout=90)
+    finally:
+        header_file.unlink(missing_ok=True)
+    if result.returncode != 0:
+        sys.exit("Téléchargement impossible : " + result.stderr.decode("utf-8", "replace").strip())
+    return json.loads(result.stdout.decode("utf-8"))
+
+
 def fetch_all(since_ms, until_ms):
     """Télécharge les relevés par pages de 2 000 et les ajoute à mesures/export.jsonl (reprise là où on s'était arrêté)."""
     WORK.mkdir(exist_ok=True)
@@ -170,9 +194,7 @@ def fetch_all(since_ms, until_ms):
         while True:
             url = f"{EXPORT_URL}?from={int(start)}&to={int(until_ms)}"
             # User-Agent explicite : Cloudflare refuse (403) celui de Python par défaut
-            request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "User-Agent": "PilePoil-mesure/1.0"})
-            with urllib.request.urlopen(request, timeout=60) as response:
-                page = json.loads(response.read().decode("utf-8"))
+            page = http_get_json(url, token)
             if not page:
                 break
             for record in page:
