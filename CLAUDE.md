@@ -269,6 +269,10 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Analyse des données du collecteur vers le 9 janvier 2027 (affiner les prédictions de retard).
 - Partage aux amis : FAIT (tuto, aide, signalement).
 - Trajets avec correspondance : FAIT (tripBuses/transferTrips dans 09-trip.js, réutilise busJourneys et
-  twoTransferJourneys avec un rayon de 150 m, arrêts exacts). Limite : le retard en direct des alertes ne suit
-  que le 1er bus ; une correspondance ratée n'est pas détectée.
+  twoTransferJourneys, rayon 400 m : on peut marcher jusqu'à un arrêt voisin, walkFrom/walkTo). Alertes : une alerte
+  « Changement à X » 4 min avant chaque correspondance ; le serveur suit alors les deux bus (transferStatus) et
+  prévient si la correspondance est ratée (+ bus suivant). L'alerte de départ signale aussi une correspondance
+  compromise. Marche/vélo : durées estimées (vol d'oiseau × 1,3) affichées sur l'écran Trajet ; à pied proposé
+  (emploi du temps, alertes) si ≤ 45 min et plus tardif que le bus. Limite : pas de nouvel itinéraire calculé par
+  le serveur si la correspondance est ratée (il donne seulement le bus suivant de la même ligne).
 - GTFS : surveiller l'expiration (la tâche hebdomadaire propose la mise à jour).

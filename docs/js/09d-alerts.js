@@ -64,19 +64,23 @@ async function alertsPost(path, data) {
 
 // ---------- Calcul des alertes ----------
 
-// Parcours théorique du bus conseillé jusqu'à l'arrêt où on monte : [lat, lon, heure prévue (s)] par arrêt.
+// Parcours théorique d'un bus jusqu'à un arrêt (quai) : [lat, lon, heure prévue (s)] pour les « max » arrêts d'avant.
 // Le serveur d'alertes s'en sert pour retrouver ce bus en temps réel et en déduire son retard.
-async function busCheck(bus) {
+async function busCheck(bus, max = 30) {
+  return busPath(bus.routeId, bus.tripId, bus.quayId, bus.scheduled, max);
+}
+
+async function busPath(routeId, tripId, quayId, scheduled, max) {
   try {
-    const route = await ensureRouteTrips(bus.routeId);
-    const t = route.trips.find((x) => x.tripId === bus.tripId);
+    const route = await ensureRouteTrips(routeId);
+    const t = route.trips.find((x) => x.tripId === tripId);
     if (!t) return null;
-    const board = t.times.findIndex(([i]) => route.stops[i].id === bus.quayId);
+    const board = t.times.findIndex(([i]) => route.stops[i].id === quayId);
     if (board < 0) return null;
-    const base = bus.scheduled.getTime() - t.times[board][1] * 1000; // minuit du jour de service
-    const from = Math.max(0, board - 30);
+    const base = scheduled.getTime() - t.times[board][1] * 1000; // minuit du jour de service
+    const from = Math.max(0, board - max);
     return {
-      route: bus.routeId,
+      route: routeId,
       dest: [t.headsign, route.stops[t.times[t.times.length - 1][0]].name],
       first: from === 0,
       pts: t.times.slice(from, board + 1).map(([i, s]) => [
@@ -85,6 +89,35 @@ async function busCheck(bus) {
   } catch {
     return null; // pas de vérification : l'alerte partira avec l'horaire théorique
   }
+}
+
+// Prochain passage (théorique) du même bus (ligne + direction) à un quai, après « after »
+async function nextBusAfter(routeId, quayId, headsign, after) {
+  const route = await ensureRouteTrips(routeId);
+  let best = null;
+  for (const e of activeTrips(route, after)) {
+    if (e.trip.headsign !== headsign) continue;
+    const i = e.trip.times.findIndex(([s]) => route.stops[s].id === quayId);
+    if (i < 0 || i === e.trip.times.length - 1) continue;
+    const at = serviceTime(e.day, e.trip.times[i][1]).getTime();
+    if (at > after.getTime() + 30000 && (best === null || at < best)) best = at;
+  }
+  return best;
+}
+
+// Correspondance k (entre le bus k et le bus k+1) : de quoi vérifier sur le serveur que le changement tient
+async function transferCheck(legs, k) {
+  const prev = legs[k];
+  const next = legs[k + 1];
+  const [prevPath, nextPath, alt] = await Promise.all([
+    busPath(prev.routeId, prev.tripId, prev.toQuay, prev.scheduledArrive, 15),
+    busPath(next.routeId, next.tripId, next.fromQuay, next.scheduled, 15),
+    nextBusAfter(next.routeId, next.fromQuay, next.headsign, next.scheduled).catch(() => null),
+  ]);
+  if (!prevPath || !nextPath) return null;
+  return { prev: prevPath, next: nextPath, arr: prev.scheduledArrive.getTime(), dep: next.scheduled.getTime(),
+    gap: (next.walkBefore || 0) * 60000, stop: next.fromName, from: prev.toName,
+    line: state.routesById[next.routeId]?.short || "", alt };
 }
 
 async function computeAlerts(now) {
@@ -108,24 +141,48 @@ async function computeAlerts(now) {
         }
         continue;
       }
+      // Plus rapide (ou seul possible) à pied : alerte simple, sans suivi de bus (seulement à l'aller)
+      if (bus && bus.walkOnly) {
+        if (move.type === "go" && bus.leave > now) {
+          list.push({ at: Math.floor(Math.max(bus.leave.getTime() - before, now.getTime() + 60000) / 60000) * 60000,
+            title: `Pars à pied avant ${formatTime(bus.leave)} · ${move.event.title} à ${move.event.start}`,
+            body: `≈ ${bus.minutes} min à pied (${bus.bike} min à vélo) jusqu'à ${bus.to.name}`
+              + (bus.noBus ? " · aucun bus n'arrive à temps" : " · plus rapide que le bus"),
+            tag: `${move.type}-${dateKey(day)}-${move.event.tripId}-${move.event.side}` });
+        }
+        continue;
+      }
       if (!bus || bus.none || bus.leave <= now) continue;
       const route = state.routesById[bus.routeId];
       const line = route ? `bus ${route.short}` : "bus";
       // Avec correspondance : « bus 3 puis 23 (changement à République) »
       const lines = bus.legs ? `bus ${bus.legs.map((l) => state.routesById[l.routeId]?.short || "?").join(" puis ")}` : line;
-      const via = bus.legs ? ` (${tripVia(bus)})` : "";
+      const via = bus.legs ? ` (${tripViaText(bus)})` : "";
       const path = await busCheck(bus);
+      const boardName = bus.fromName || stopById(bus.from.stop).name;
+      const transfers = bus.legs ? await Promise.all(bus.legs.slice(1).map((_, k) => transferCheck(bus.legs, k))) : [];
       const check = path && {
-        ...path, dep: bus.scheduled.getTime(), walk: bus.from.walk * 60000, before, kind: move.type,
-        ev: move.event.title, evStart: move.event.start, line: route ? route.short : "", stop: stopById(bus.from.stop).name,
+        ...path, dep: bus.scheduled.getTime(), walk: (bus.from.walk + (bus.walkFrom || 0)) * 60000, before, kind: move.type,
+        ev: move.event.title, evStart: move.event.start, line: route ? route.short : "", stop: boardName,
+        xfer: transfers[0] || null,
       };
+      // Une alerte juste avant chaque changement : le serveur vérifie alors les deux bus en direct
+      transfers.forEach((x, k) => {
+        if (!x || x.arr - 4 * 60000 <= now.getTime()) return;
+        list.push({ check: { kind: "transfer", xfer: x }, at: Math.floor((x.arr - 4 * 60000) / 60000) * 60000,
+          title: `Changement à ${x.from} : bus ${x.line} à ${formatTime(new Date(x.dep))}`,
+          body: `Descends à ${x.from}`
+            + (x.stop !== x.from ? `, marche ${bus.legs[k + 1].walkBefore || 1} min jusqu'à ${x.stop}` : "")
+            + ` et prends le bus ${x.line} → ${bus.legs[k + 1].headsign}`,
+          tag: `x${k}-${move.type}-${dateKey(day)}-${move.event.tripId}-${move.event.side}` });
+      });
       list.push({
         check,
         at: Math.floor(Math.max(bus.leave.getTime() - before, now.getTime() + 60000) / 60000) * 60000, // à la minute
         title: move.type === "go"
           ? `Pars avant ${formatTime(bus.leave)} · ${move.event.title} à ${move.event.start}`
           : `Pars avant ${formatTime(bus.leave)} pour rentrer`,
-        body: `${lines} à ${formatTime(bus.departure)} à l'arrêt ${stopById(bus.from.stop).name}, arrivée à ${formatTime(bus.arrival)}${via}`,
+        body: `${lines} à ${formatTime(bus.departure)} à l'arrêt ${boardName}, arrivée à ${formatTime(bus.arrival)}${via}`,
         tag: `${move.type}-${dateKey(day)}-${move.event.tripId}-${move.event.side}`,
       });
     }

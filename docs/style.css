@@ -908,3 +908,9 @@ input.switch:checked { background: var(--brand); }
 .trip-badges { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .leg-sep { color: var(--muted); font-weight: 700; margin: 0 2px; }
 .leave-bus .leg-sep { color: inherit; opacity: .7; }
+
+/* Marche et vélo sur l'écran Trajet */
+.leave-alt { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; margin-top: 10px; font-size: 13.5px; opacity: .85; }
+.leave-alt span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.leave-alt .ico { width: 16px; height: 16px; flex: none; }
+.leave-alt.faster { opacity: 1; background: rgba(255, 255, 255, .14); padding: 6px 10px; border-radius: 10px; }

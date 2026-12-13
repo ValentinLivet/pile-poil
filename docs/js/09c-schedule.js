@@ -141,19 +141,37 @@ async function busForMove(move, now) {
     const ref = new Date(Math.max(now.getTime(), move.time.getTime() - 3 * 3600000));
     const fits = (t) => t.arrival.getTime() <= deadline && t.departure.getTime() - p.other.walk * 60000 >= now.getTime() - 60000;
     let ok = (await findTrips(p.other.stop, p.here.stop, ref)).filter(fits);
-    // Pas de bus direct : itinéraires avec correspondance qui partent dans les 2 h avant l'heure limite d'arrivée
-    if (!ok.length) {
-      const from = new Date(Math.max(now.getTime(), deadline - 110 * 60000));
+    // Pas de bus direct : itinéraires avec correspondance. La recherche donne les premiers arrivés après l'heure
+    // de départ : on part donc d'assez près de l'heure limite (75 min avant), puis de plus loin si rien ne convient.
+    for (const span of [75, 150]) {
+      if (ok.length) break;
+      const from = new Date(Math.max(now.getTime(), deadline - span * 60000));
       ok = (await transferTrips(p.other.stop, p.here.stop, from)).filter(fits).sort((a, b) => a.departure - b.departure);
     }
     const t = ok[ok.length - 1];
-    return t ? { ...t, leave: new Date(t.departure - p.other.walk * 60000), from: p.other, to: p.here } : { none: true, from: p.other, to: p.here };
+    const bus = t ? { ...t, leave: new Date(t.departure - (p.other.walk + (t.walkFrom || 0)) * 60000), from: p.other, to: p.here }
+      : { none: true, from: p.other, to: p.here };
+    // À pied (arrêt à arrêt, plus les temps pour les rejoindre) : si ça permet de partir plus tard, ou s'il n'y a pas de bus
+    const wb = walkBikeMinutes(p.other.stop, p.here.stop);
+    if (wb && wb.walk <= 45) {
+      const leave = new Date(deadline - (wb.walk + p.other.walk) * 60000);
+      if (leave > now && (bus.none || leave >= bus.leave)) return { walkOnly: true, minutes: wb.walk, bike: wb.bike, leave, from: p.other, to: p.here, noBus: !!bus.none };
+    }
+    return bus;
   }
   // Retour : premier bus qu'on peut attraper en partant à la fin
   const ready = new Date(Math.max(move.time.getTime() + p.here.walk * 60000, now.getTime()));
   const trips = await tripBuses(p.here.stop, p.other.stop, ready); // avec correspondance si pas de direct
-  const t = trips.find((x) => x.departure >= ready);
-  return t ? { ...t, leave: new Date(t.departure - p.here.walk * 60000), from: p.here, to: p.other } : { none: true, from: p.here, to: p.other };
+  const t = trips.find((x) => x.departure - (x.walkFrom || 0) * 60000 >= ready);
+  const bus = t ? { ...t, leave: new Date(t.departure - (p.here.walk + (t.walkFrom || 0)) * 60000), from: p.here, to: p.other }
+    : { none: true, from: p.here, to: p.other };
+  // Retour à pied s'il fait arriver plus tôt que le bus (ou s'il n'y a plus de bus)
+  const wb = walkBikeMinutes(p.here.stop, p.other.stop);
+  const start = new Date(Math.max(move.time.getTime(), now.getTime()));
+  if (wb && wb.walk <= 45 && (bus.none || start.getTime() + (p.here.walk + wb.walk) * 60000 <= bus.arrival.getTime())) {
+    return { walkOnly: true, minutes: wb.walk, bike: wb.bike, leave: start, from: p.here, to: p.other, noBus: !!bus.none };
+  }
+  return bus;
 }
 
 // ---------- Carte sur l'écran Trajet ----------
@@ -185,7 +203,13 @@ async function renderScheduleCard() {
       : `Fin à <b>${m.event.end}</b> · retour`;
     let detail = "";
     if (!bus) detail = `<small>Horaires indisponibles</small>`;
-    else if (bus.none) detail = `<small>${m.type === "go" ? "Aucun bus n'arrive à temps" : "Plus de bus ce jour-là"}</small>`;
+    else if (bus.walkOnly) {
+      const leaveIn = minutesBetween(bus.leave, now);
+      detail = `<span class="sched-leave">${m.type === "go" ? "Pars à pied avant" : "Rentre à pied à partir de"} <b>${formatTime(bus.leave)}</b>
+        ${m.type === "go" && leaveIn >= 0 && leaveIn < 12 * 60 ? `<em>${countdown(leaveIn)}</em>` : ""}</span>
+        <small>≈ ${bus.minutes} min à pied (${bus.bike} min à vélo) jusqu'à ${escapeHtml(bus.to.name)}
+        · ${bus.noBus ? "aucun bus ne convient" : "plus rapide que le bus"}</small>`;
+    } else if (bus.none) detail = `<small>${m.type === "go" ? "Aucun bus n'arrive à temps" : "Plus de bus ce jour-là"}</small>`;
     else {
       const leaveIn = minutesBetween(bus.leave, now);
       detail = `<span class="sched-leave">Pars de ${escapeHtml(bus.from.name)} avant <b>${formatTime(bus.leave)}</b>

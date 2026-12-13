@@ -712,6 +712,7 @@ function busLeg(entry, from, to, depart, arrive) {
     type: "bus", routeId: route.routeId, headsign: trip.headsign, depart, arrive,
     // Voyage, quai de montée et heure prévue (sans retard) : pour les trajets et les alertes avec correspondance
     tripId: trip.tripId, fromQuay: stops[0].id, scheduled: serviceTime(entry.day, trip.times[from][1]),
+    toQuay: stops[stops.length - 1].id, scheduledArrive: serviceTime(entry.day, trip.times[to][1]),
     live: liveDelay(trip.tripId, entry.offset) !== null,
     fromName: stops[0].name, toName: stops[stops.length - 1].name, stopsCount: stops.length - 1,
     stopsPath: stops.map((s) => [s.y / LAT_M, s.x / LON_M]),

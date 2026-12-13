@@ -133,9 +133,11 @@ async function findTrips(fromId, toId, now) {
 }
 
 // Bus d'un trajet : directs (même bus de bout en bout) ; s'il n'y en a pas dans les 90 prochaines minutes,
-// on ajoute les trajets avec 1 ou 2 correspondances (calcul de l'itinéraire, 09b-planner.js).
-// Même format que findTrips, plus legs (les bus successifs) et transfers.
-const TRIP_TRANSFER_RADIUS = 150; // m : seulement les quais de l'arrêt choisi (et ceux juste en face)
+// on ajoute les trajets avec 1 ou 2 correspondances (calcul de l'itinéraire, 09b-planner.js), y compris en
+// marchant jusqu'à un arrêt voisin. Même format que findTrips, plus :
+//   legs (les bus successifs, avec walkBefore = minutes à pied pour changer), transfers,
+//   walkFrom / walkTo (minutes à pied en plus si on monte / descend à un arrêt voisin), fromName / toName.
+const TRIP_NEAR_RADIUS = 400; // m autour des arrêts du trajet (≈ 6 min à pied)
 
 async function tripBuses(fromId, toId, now) {
   const direct = await findTrips(fromId, toId, now);
@@ -149,25 +151,32 @@ async function transferTrips(fromId, toId, now) {
   const a = stopById(fromId);
   const b = stopById(toId);
   if (!a || !b || a === b) return [];
-  const [one, two] = await Promise.all([busJourneys(a, b, now, TRIP_TRANSFER_RADIUS),
-    twoTransferJourneys(a, b, now, TRIP_TRANSFER_RADIUS)]);
-  // On ne garde que ceux qui partent bien de l'arrêt du trajet et arrivent au bon arrêt (pas un arrêt voisin)
-  const busLegs = (j) => j.legs.filter((l) => l.type === "bus");
-  const exact = [...one, ...two].filter((j) => {
-    const legs = busLegs(j);
-    return legs.length > 1 && legs[0].fromName === a.name && legs[legs.length - 1].toName === b.name;
-  });
-  return pickBusJourneys(exact).map((j) => {
-    const legs = busLegs(j);
+  const [one, two] = await Promise.all([busJourneys(a, b, now, TRIP_NEAR_RADIUS),
+    twoTransferJourneys(a, b, now, TRIP_NEAR_RADIUS)]);
+  const items = [...one, ...two].map((j) => {
+    // Bus successifs, chacun avec la marche qui le précède (changement d'arrêt)
+    const legs = [];
+    let walked = 0;
+    for (const l of j.legs) {
+      if (l.type === "walk") walked += l.minutes;
+      else { legs.push({ ...l, walkBefore: legs.length ? walked : 0 }); walked = 0; }
+    }
     const first = legs[0];
     const last = legs[legs.length - 1];
+    // Marche en plus seulement si on monte (ou descend) ailleurs qu'à l'arrêt du trajet
+    const startWalk = j.legs[0].type === "walk" ? j.legs[0].minutes : 0;
+    const walkFrom = first.fromName === a.name ? 0 : startWalk;
+    const walkTo = last.toName === b.name ? 0 : walked;
+    if (legs.length === 1 && !walkFrom && !walkTo) return null; // bus direct : déjà donné par findTrips
     return {
-      departure: first.depart, scheduled: first.scheduled, arrival: last.arrive,
+      leave: new Date(first.depart - walkFrom * 60000), // pour trier (pickBusJourneys)
+      departure: first.depart, scheduled: first.scheduled, arrival: new Date(last.arrive.getTime() + walkTo * 60000),
       delay: first.live ? (first.depart - first.scheduled) / 1000 : null,
       routeId: first.routeId, headsign: first.headsign, tripId: first.tripId, quayId: first.fromQuay,
-      legs, transfers: legs.length - 1,
+      legs, transfers: legs.length - 1, walkFrom, walkTo, fromName: first.fromName, toName: last.toName,
     };
-  });
+  }).filter(Boolean);
+  return pickBusJourneys(items);
 }
 
 // Pastilles des lignes d'un trajet : « 3 » ou « 3 › 23 »
@@ -176,11 +185,36 @@ function tripBadges(t) {
   return legs.map((l) => badgeHtml(state.routesById[l.routeId])).join(`<span class="leg-sep">›</span>`);
 }
 
-// « → Gare TGV » ou « changement à République »
+// « → Gare TGV » ou « 3 min à pied jusqu'à Foch · changement à République »
 function tripVia(t) {
-  if (!t.legs) return `→ ${escapeHtml(t.headsign)}`;
-  const changes = t.legs.slice(0, -1).map((l) => escapeHtml(l.toName));
-  return `changement à ${changes.join(" puis ")}`;
+  return escapeHtml(tripViaText(t));
+}
+
+function tripViaText(t) {
+  if (!t.legs) return `→ ${t.headsign}`;
+  const parts = [];
+  if (t.walkFrom) parts.push(`${t.walkFrom} min à pied jusqu'à ${t.fromName}`);
+  const changes = t.legs.slice(1).map((l, i) => `${t.legs[i].toName}${l.walkBefore ? ` (${l.walkBefore} min à pied)` : ""}`);
+  parts.push(changes.length ? `changement à ${changes.join(" puis ")}` : `→ ${t.headsign}`);
+  if (t.walkTo) parts.push(`descente à ${t.toName}, puis ${t.walkTo} min à pied`);
+  return parts.join(" · ");
+}
+
+// Marche et vélo entre les deux arrêts (estimation à vol d'oiseau × détour des rues)
+function walkBikeMinutes(fromId, toId) {
+  const a = stopById(fromId);
+  const b = stopById(toId);
+  if (!a || !b) return null;
+  const meters = metersBetween(a, b) * PLAN.detour;
+  return { walk: Math.max(1, Math.round(meters / PLAN.walkSpeed)), bike: Math.max(2, Math.round(meters / PLAN.bikeSpeed)) };
+}
+
+function walkBikeHtml(wb, busArrival, now) {
+  if (!wb) return "";
+  const faster = wb.walk <= 45 && (!busArrival || now.getTime() + wb.walk * 60000 <= busArrival.getTime());
+  return `<div class="leave-alt${faster ? " faster" : ""}">
+    <span><svg class="ico"><use href="#i-walk"/></svg>${faster ? "<b>Plus rapide à pied</b> : " : "À pied "}≈ ${wb.walk} min</span>
+    <span><svg class="ico"><use href="#i-bike"/></svg>à vélo ≈ ${wb.bike} min</span></div>`;
 }
 
 // "annoncé 14:37 · +3 min" ou "horaire théorique"
@@ -260,16 +294,17 @@ async function renderTrip() {
   // Heure limite pour partir = départ du bus - temps pour rejoindre l'arrêt (marge comprise)
   const withLeave = trips.map((t) => ({
     ...t,
-    leave: new Date(t.departure - walk * 60000),
+    leave: new Date(t.departure - (walk + (t.walkFrom || 0)) * 60000),
   }));
   // Le prochain bus qu'on peut encore attraper en partant maintenant
   const catchable = withLeave.filter((t) => t.leave >= now - 30000);
   const next = catchable[0];
 
+  const wb = walkBikeMinutes(fromId, toId);
   if (!next) {
-    $("trip-main").innerHTML = `<p class="leave leave-label">${trips.length || fromId === toId
+    $("trip-main").innerHTML = `<div class="leave"><p class="leave-label">${trips.length || fromId === toId
       ? "Aucun bus prévu d'ici demain."
-      : "Aucun bus entre ces deux arrêts, même avec correspondance."}</p>`;
+      : "Aucun bus entre ces deux arrêts, même avec correspondance."}</p>${walkBikeHtml(wb, null, now)}</div>`;
     $("trip-list").innerHTML = "";
     return;
   }
@@ -286,11 +321,12 @@ async function renderTrip() {
         <span>${tripVia(next)}</span>
       </div>
       <div class="leave-detail">
-        Bus à <strong>${formatTime(next.departure)}</strong> à ${fromName}
+        Bus à <strong>${formatTime(next.departure)}</strong> à ${next.fromName ? escapeHtml(next.fromName) : fromName}
         · arrivée <strong>${formatTime(next.arrival)}</strong>
         (${minutesBetween(next.arrival, next.departure)} min)
       </div>
       <div class="leave-live">${tripDelayHtml(next)}</div>
+      ${walkBikeHtml(wb, next.arrival, now)}
     </div>`;
 
   // Bus suivants, plus le précédent s'il passe encore (attrapable en courant)

@@ -15,6 +15,7 @@
 // Secret    : VAPID_PRIVATE (wrangler secret put VAPID_PRIVATE) — jamais dans Git.
 
 const MAX_ALERTS = 60;              // par téléphone
+const TRANSFER_NOTICE = 4 * 60000;  // alerte de correspondance : 4 min avant l'arrivée à l'arrêt de changement
 const HORIZON = 8 * 86400000;       // alertes acceptées jusqu'à 8 jours à l'avance
 const LATE = 15 * 60000;            // une alerte en retard de plus de 15 min n'est plus envoyée
 const TEXT_MAX = 160;
@@ -208,6 +209,33 @@ function liveText(c, delay) {
   };
 }
 
+// Correspondance : l'heure d'arrivée du bus précédent (avec son retard) laisse-t-elle le temps de prendre le suivant ?
+// prevDelay : retard déjà connu du bus précédent (alerte de départ), sinon on le cherche sur la fin de son parcours.
+function transferStatus(x, vehicles, now, prevDelay) {
+  const d1 = prevDelay !== undefined ? prevDelay : trackDelay(x.prev, vehicles, now);
+  const d2 = trackDelay(x.next, vehicles, now);
+  const arrive = x.arr + (d1 || 0) * 1000;
+  const depart = x.dep + (d2 || 0) * 1000;
+  const margin = depart - arrive - x.gap;
+  return { d1, d2, arrive, depart, margin, ok: margin >= 30000 };
+}
+
+// Texte de l'alerte envoyée juste avant d'arriver à l'arrêt de correspondance
+function transferText(x, s) {
+  if (s.ok) {
+    const live = s.d2 === null ? "horaire théorique" : `${delayWords(s.d2)}, suivi en direct`;
+    return {
+      title: `Changement à ${x.from} : bus ${x.line} à ${hm(s.depart)}${x.stop !== x.from ? ` (arrêt ${x.stop})` : ""}`,
+      body: `Bus ${x.line} : ${live} · ton bus arrive vers ${hm(s.arrive)}, ${Math.round(s.margin / 60000)} min pour changer`,
+    };
+  }
+  return {
+    title: `Correspondance ratée ? Bus ${x.line} à ${hm(s.depart)}`,
+    body: `Ton bus arrive vers ${hm(s.arrive)} à ${x.from}`
+      + (x.alt ? ` · bus ${x.line} suivant à ${hm(x.alt)}` : "") + " · ouvre l'appli pour un autre itinéraire",
+  };
+}
+
 // ---------- Tâche planifiée : envoie les alertes arrivées à l'heure ----------
 
 async function sendDue(env, onlySub = null) {
@@ -224,6 +252,21 @@ async function sendDue(env, onlySub = null) {
     try { check = row.check_json ? JSON.parse(row.check_json) : null; } catch { /* ignoré */ }
     if (!check) { ready.push(row); continue; }
     if (!vehicles) { try { vehicles = await fetchVehicles(); } catch { vehicles = []; } }
+    // Alerte de correspondance (pendant le trajet)
+    if (check.kind === "transfer") {
+      const x = check.xfer;
+      const s = transferStatus(x, vehicles, now);
+      console.log(`correspondance ${x.line} : retards ${s.d1} / ${s.d2} s, battement ${Math.round(s.margin / 1000)} s`);
+      const newAt = Math.floor((x.arr + (s.d1 || 0) * 1000 - TRANSFER_NOTICE) / 60000) * 60000;
+      if (s.d1 >= 120 && newAt > now + 60000 && newAt - (x.arr - TRANSFER_NOTICE) <= POSTPONE_MAX && row.postponed < 5) {
+        await env.DB.prepare("UPDATE alerts SET at = ?, postponed = postponed + 1 WHERE rowid = ?").bind(newAt, row.rid).run();
+        continue;
+      }
+      const text = transferText(x, s);
+      await env.DB.prepare("UPDATE alerts SET title = ?, body = ? WHERE rowid = ?").bind(text.title, text.body, row.rid).run();
+      ready.push(row);
+      continue;
+    }
     const delay = trackDelay(check, vehicles, now);
     console.log(`ligne ${check.route} : retard ${delay === null ? "inconnu" : Math.round(delay) + " s"}`);
     if (delay === null) { // bus pas encore visible : horaire théorique
@@ -232,6 +275,11 @@ async function sendDue(env, onlySub = null) {
       continue;
     }
     const live = liveText(check, delay);
+    // Trajet avec correspondance : le 1er changement est-il encore possible avec ce retard ?
+    if (check.xfer) {
+      const s = transferStatus(check.xfer, vehicles, now, delay);
+      if (!s.ok) live.body += ` · ⚠ correspondance à ${check.xfer.from} compromise (bus ${check.xfer.line} à ${hm(s.depart)})`;
+    }
     const newAt = Math.floor((live.leave - check.before) / 60000) * 60000;
     const original = check.dep - check.walk - check.before;
     // Bus en retard : on repousse l'alerte (et on revérifiera), dans la limite de 25 min
@@ -341,16 +389,36 @@ async function handle(request, env, path) {
       .filter((a) => Number.isFinite(a.at) && a.at > now - 60000 && a.at < now + HORIZON)
       .slice(0, MAX_ALERTS);
     // Parcours du bus pour vérifier le retard (facultatif) : contrôlé et limité en taille
-    const checkJson = (c) => {
-      if (!c || typeof c !== "object" || !Array.isArray(c.pts) || c.pts.length < 1 || c.pts.length > 40) return null;
+    const str = (x, n) => String(x || "").slice(0, n);
+    const path = (c, max) => {
+      if (!c || typeof c !== "object" || !Array.isArray(c.pts) || c.pts.length < 1 || c.pts.length > max) return null;
       if (!c.pts.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
-      if (![c.dep, c.walk, c.before].every(Number.isFinite)) return null;
-      const clean = { route: String(c.route).slice(0, 10), dest: (c.dest || []).slice(0, 2).map((x) => String(x).slice(0, 60)),
-        pts: c.pts, first: Boolean(c.first), dep: c.dep, walk: c.walk, before: c.before, kind: c.kind === "back" ? "back" : "go",
-        ev: String(c.ev || "").slice(0, 60), evStart: String(c.evStart || "").slice(0, 5), line: String(c.line || "").slice(0, 10),
-        stop: String(c.stop || "").slice(0, 60) };
+      return { route: str(c.route, 10), dest: (Array.isArray(c.dest) ? c.dest : []).slice(0, 2).map((x) => str(x, 60)),
+        pts: c.pts, first: Boolean(c.first) };
+    };
+    // Correspondance : fin du parcours du bus précédent et début du suivant jusqu'à l'arrêt de changement
+    const xferJson = (x) => {
+      if (!x || typeof x !== "object") return null;
+      const prev = path(x.prev, 20), next = path(x.next, 20);
+      if (!prev || !next || ![x.arr, x.dep, x.gap].every(Number.isFinite)) return null;
+      return { prev, next, arr: x.arr, dep: x.dep, gap: x.gap, stop: str(x.stop, 60), from: str(x.from, 60), line: str(x.line, 10),
+        alt: Number.isFinite(x.alt) ? x.alt : null };
+    };
+    const checkJson = (c) => {
+      if (!c || typeof c !== "object") return null;
+      let clean;
+      if (c.kind === "transfer") {
+        const xfer = xferJson(c.xfer);
+        if (!xfer) return null;
+        clean = { kind: "transfer", xfer };
+      } else {
+        const main = path(c, 40);
+        if (!main || ![c.dep, c.walk, c.before].every(Number.isFinite)) return null;
+        clean = { ...main, dep: c.dep, walk: c.walk, before: c.before, kind: c.kind === "back" ? "back" : "go",
+          ev: str(c.ev, 60), evStart: str(c.evStart, 5), line: str(c.line, 10), stop: str(c.stop, 60), xfer: xferJson(c.xfer) };
+      }
       const text = JSON.stringify(clean);
-      return text.length <= 4000 ? text : null;
+      return text.length <= 6000 ? text : null;
     };
     const statements = [
       env.DB.prepare(`INSERT INTO subs (id, token_hash, endpoint, updated) VALUES (?, ?, ?, ?)
