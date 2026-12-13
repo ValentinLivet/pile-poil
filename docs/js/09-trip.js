@@ -121,6 +121,8 @@ async function findTrips(fromId, toId, now) {
       delay,
       routeId: d.routeId,
       headsign: d.headsign,
+      tripId: d.tripId,   // pour retrouver le parcours du bus (alertes avec retard en direct)
+      quayId: d.quayId,
     });
   }
   trips.sort((a, b) => a.departure - b.departure);

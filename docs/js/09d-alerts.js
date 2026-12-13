@@ -64,6 +64,29 @@ async function alertsPost(path, data) {
 
 // ---------- Calcul des alertes ----------
 
+// Parcours théorique du bus conseillé jusqu'à l'arrêt où on monte : [lat, lon, heure prévue (s)] par arrêt.
+// Le serveur d'alertes s'en sert pour retrouver ce bus en temps réel et en déduire son retard.
+async function busCheck(bus) {
+  try {
+    const route = await ensureRouteTrips(bus.routeId);
+    const t = route.trips.find((x) => x.tripId === bus.tripId);
+    if (!t) return null;
+    const board = t.times.findIndex(([i]) => route.stops[i].id === bus.quayId);
+    if (board < 0) return null;
+    const base = bus.scheduled.getTime() - t.times[board][1] * 1000; // minuit du jour de service
+    const from = Math.max(0, board - 30);
+    return {
+      route: bus.routeId,
+      dest: [t.headsign, route.stops[t.times[t.times.length - 1][0]].name],
+      first: from === 0,
+      pts: t.times.slice(from, board + 1).map(([i, s]) => [
+        +(route.stops[i].y / LAT_M).toFixed(5), +(route.stops[i].x / LON_M).toFixed(5), Math.round(base / 1000 + s)]),
+    };
+  } catch {
+    return null; // pas de vérification : l'alerte partira avec l'horaire théorique
+  }
+}
+
 async function computeAlerts(now) {
   const list = [];
   const before = alerts.settings.before * 60000;
@@ -88,7 +111,13 @@ async function computeAlerts(now) {
       if (!bus || bus.none || bus.leave <= now) continue;
       const route = state.routesById[bus.routeId];
       const line = route ? `bus ${route.short}` : "bus";
+      const path = await busCheck(bus);
+      const check = path && {
+        ...path, dep: bus.scheduled.getTime(), walk: bus.from.walk * 60000, before, kind: move.type,
+        ev: move.event.title, evStart: move.event.start, line: route ? route.short : "", stop: stopById(bus.from.stop).name,
+      };
       list.push({
+        check,
         at: Math.floor(Math.max(bus.leave.getTime() - before, now.getTime() + 60000) / 60000) * 60000, // à la minute
         title: move.type === "go"
           ? `Pars avant ${formatTime(bus.leave)} · ${move.event.title} à ${move.event.start}`

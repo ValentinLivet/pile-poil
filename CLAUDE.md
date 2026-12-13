@@ -242,8 +242,12 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 ### Limites actuelles des alertes
 - Préparées pour 7 jours à chaque ouverture. FAIT : rappel « ouvre l'appli » envoyé à J+6 19 h si l'appli
   n'a pas été rouverte (chaque synchro le repousse).
-- Heure calculée sur les horaires théoriques au moment de la synchro : pas de retard en direct.
-  Piste : le Worker interroge l'API temps réel Optymo ~15 min avant l'alerte et décale l'heure / le texte.
+- FAIT (2026-12-13) : retard en direct. Chaque alerte de départ porte le parcours du bus conseillé (« check » :
+  [lat, lon, heure prévue] des 30 arrêts avant la montée). À l'heure de l'alerte, le Worker lit l'API Optymo, cale
+  les bus de la ligne sur ce parcours (même calcul que 08-predictions.js) : retard ≥ 2 min → alerte repoussée
+  (≤ 25 min, revérifiée), sinon texte « bus 3 en retard de 4 min (suivi en direct) » ; bus invisible → « horaire
+  théorique ». Testé sur de vrais bus : écart < 10 s avec l'appli. Colonnes D1 check_json, postponed.
+  Limite : un bus pas encore parti de son terminus n'est pas suivi (horaire théorique).
 - Une seule alerte par aller et par retour (voulu). FAIT : si aucun bus n'arrive à temps, alerte
   « Aucun bus ne t'amène à l'heure » 1 h avant la limite.
 - Emploi du temps relié uniquement aux bouts d'un trajet direct (pas aux lieux enregistrés ni au planificateur
@@ -252,6 +256,9 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   pas pour les horaires saisis à la main (piste : bouton « pas de cours cette semaine »).
 - Abonnement oublié par le serveur après 30 jours sans synchro.
 ### Autres
+- Sauvegarder / restaurer mes réglages (trajets, lieux, emploi du temps, favoris, alertes) dans un fichier,
+  pour changer de téléphone sans compte ni serveur. Plus tard si besoin : synchro sans compte par code/QR,
+  données chiffrées dans le téléphone. Pas de vrais comptes (RGPD, friction) tant que l'appli reste entre amis.
 - Analyse des données du collecteur vers le 9 janvier 2027 (affiner les prédictions de retard).
 - Partage aux amis puis public : relire les textes, tester le premier lancement d'un nouvel utilisateur.
 - GTFS : surveiller l'expiration (la tâche hebdomadaire propose la mise à jour).

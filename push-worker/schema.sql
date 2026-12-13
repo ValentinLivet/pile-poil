@@ -11,7 +11,11 @@ CREATE TABLE IF NOT EXISTS alerts (
   title TEXT NOT NULL,
   body TEXT NOT NULL,
   tag TEXT NOT NULL,
-  sent INTEGER NOT NULL DEFAULT 0  -- 0 = à envoyer, 1 = push envoyé, 2 = lu par le téléphone
+  sent INTEGER NOT NULL DEFAULT 0, -- 0 = à envoyer, 1 = push envoyé, 2 = lu par le téléphone
+  check_json TEXT,              -- parcours du bus conseillé, pour vérifier le retard en direct (facultatif)
+  postponed INTEGER NOT NULL DEFAULT 0 -- nombre de fois où l'alerte a été repoussée (bus en retard)
 );
+-- Base déjà créée avant le 2026-12-13 : ALTER TABLE alerts ADD COLUMN check_json TEXT;
+--   ALTER TABLE alerts ADD COLUMN postponed INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS alerts_due ON alerts (sent, at);
 CREATE INDEX IF NOT EXISTS alerts_sub ON alerts (sub_id);

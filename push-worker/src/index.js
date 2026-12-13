@@ -102,16 +102,149 @@ async function sendPush(env, endpoint) {
   return response.status;
 }
 
+// ---------- Retard en direct (API temps réel Optymo) ----------
+// Avec chaque alerte « pars avant », l'appli envoie le parcours théorique du bus conseillé jusqu'à l'arrêt
+// où on monte : [lat, lon, heure prévue] pour chaque arrêt. À l'heure de l'alerte, on regarde où sont
+// les bus de la ligne : un bus posé sur ce parcours donne le retard (même calcul que js/08-predictions.js).
+// En retard → l'alerte est repoussée d'autant (puis revérifiée) ; le texte indique le retard réel.
+const FEEDS = [
+  "https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_urb.php",
+  "https://www.optymo.fr/wp-admin/admin-ajax.php?action=getItrBus&src=itrsub/get_markers_sub.php",
+];
+const LAT_M = 111320;
+const LON_M = 111320 * Math.cos((47.64 * Math.PI) / 180);
+const MATCH_MAX_DISTANCE = 400; // m
+const MAX_EARLY = -5 * 60;      // s
+const MAX_LATE = 20 * 60;       // s (au-delà, c'est sûrement le bus suivant)
+const POSTPONE_MAX = 25 * 60000; // une alerte n'est jamais repoussée de plus de 25 min
+const PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+
+function hm(ms) { return PARIS.format(new Date(ms)); }
+
+function normalize(text) {
+  return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+// Décalage de l'heure de Paris par rapport à l'heure universelle (ms), pour lire « 14/12/2026 09:31 »
+function parisOffset(ms) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return Date.UTC(+parts.year, parts.month - 1, +parts.day, +parts.hour, +parts.minute) - Math.floor(ms / 60000) * 60000;
+}
+
+async function fetchVehicles() {
+  const results = await Promise.allSettled(FEEDS.map(async (url) => {
+    const response = await fetch(url, { headers: { "User-Agent": "PilePoil-alertes (verification avant alerte)" },
+      signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }));
+  const now = Date.now();
+  const offset = parisOffset(now);
+  const vehicles = [];
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue;
+    for (const raw of Object.values(r.value || {})) {
+      const lat = parseFloat(raw.lat), lon = parseFloat(raw.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      let time = null;
+      const m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/.exec(raw.horodate || "");
+      if (m) time = Date.UTC(+m[3], m[2] - 1, +m[1], +m[4], +m[5]) - offset;
+      vehicles.push({ route: String(raw.ligne), lat, lon, time, waiting: raw.icone === "T",
+        destination: raw.trajet ? String(raw.trajet).split("/").pop() : raw.course });
+    }
+  }
+  return vehicles;
+}
+
+// Retard (s) du bus conseillé, ou null s'il n'est pas (encore) visible sur son parcours
+function trackDelay(check, vehicles, now) {
+  const dest = (check.dest || []).map(normalize).filter(Boolean);
+  let best = null;
+  for (const v of vehicles) {
+    if (v.route !== String(check.route)) continue;
+    const d = normalize(v.destination);
+    if (d && dest.length && !dest.some((x) => d.includes(x) || x.includes(d))) continue;
+    // Moment réel du relevé (les positions ont ~25 s de retard ; l'horodatage est à la minute)
+    const seen = (v.time && now - v.time > 2 * 60000 ? v.time + 30000 : now - 25000) / 1000;
+    const px = v.lon * LON_M, py = v.lat * LAT_M;
+    const pts = check.pts;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i][1] * LON_M, ay = pts[i][0] * LAT_M;
+      const dx = pts[i + 1][1] * LON_M - ax, dy = pts[i + 1][0] * LAT_M - ay;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+      const dist = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      if (dist > MATCH_MAX_DISTANCE) continue;
+      const scheduled = pts[i][2] + t * (pts[i + 1][2] - pts[i][2]);
+      let delay = seen - scheduled;
+      const atStart = check.first && i === 0 && t < 0.15;
+      if (v.waiting) {
+        if (!atStart || delay < -30 * 60 || delay > 3 * 60) continue;
+      } else if (delay < MAX_EARLY || delay > MAX_LATE) continue;
+      if (atStart && delay < 0) delay = 0; // en attente au terminus avant l'heure : partira à l'heure
+      const score = Math.abs(delay) + dist / 5;
+      if (!best || score < best.score) best = { delay, score };
+    }
+  }
+  return best ? best.delay : null;
+}
+
+function delayWords(seconds) {
+  const min = Math.round(seconds / 60);
+  if (min === 0) return "à l'heure";
+  return min > 0 ? `en retard de ${min} min` : `en avance de ${-min} min`;
+}
+
+// Texte de l'alerte avec le retard réel
+function liveText(c, delay) {
+  const dep = c.dep + delay * 1000;
+  const leave = dep - c.walk;
+  return {
+    title: c.kind === "go" ? `Pars avant ${hm(leave)} · ${c.ev} à ${c.evStart}` : `Pars avant ${hm(leave)} pour rentrer`,
+    body: `bus ${c.line} ${delayWords(delay)} (suivi en direct) : passe à ${hm(dep)} à l'arrêt ${c.stop}`,
+    leave,
+  };
+}
+
 // ---------- Tâche planifiée : envoie les alertes arrivées à l'heure ----------
 
 async function sendDue(env, onlySub = null) {
   const now = Date.now();
   const due = await env.DB.prepare(
-    `SELECT a.rowid AS rid, a.sub_id, s.endpoint FROM alerts a JOIN subs s ON s.id = a.sub_id
+    `SELECT a.rowid AS rid, a.sub_id, a.at, a.body, a.check_json, a.postponed, s.endpoint FROM alerts a JOIN subs s ON s.id = a.sub_id
      WHERE a.sent = 0 AND a.at <= ? AND a.at > ?${onlySub ? " AND a.sub_id = ?" : ""}`,
   ).bind(...[now, now - LATE, onlySub].filter((x) => x !== null)).all();
-  const bySub = new Map();
+  // Retard en direct : on ne télécharge les positions des bus que s'il y a une alerte à vérifier
+  let vehicles = null;
+  const ready = [];
   for (const row of due.results) {
+    let check = null;
+    try { check = row.check_json ? JSON.parse(row.check_json) : null; } catch { /* ignoré */ }
+    if (!check) { ready.push(row); continue; }
+    if (!vehicles) { try { vehicles = await fetchVehicles(); } catch { vehicles = []; } }
+    const delay = trackDelay(check, vehicles, now);
+    console.log(`ligne ${check.route} : retard ${delay === null ? "inconnu" : Math.round(delay) + " s"}`);
+    if (delay === null) { // bus pas encore visible : horaire théorique
+      await env.DB.prepare("UPDATE alerts SET body = ? WHERE rowid = ?").bind(`${row.body} · horaire théorique`, row.rid).run();
+      ready.push(row);
+      continue;
+    }
+    const live = liveText(check, delay);
+    const newAt = Math.floor((live.leave - check.before) / 60000) * 60000;
+    const original = check.dep - check.walk - check.before;
+    // Bus en retard : on repousse l'alerte (et on revérifiera), dans la limite de 25 min
+    if (delay >= 120 && newAt > now + 60000 && newAt - original <= POSTPONE_MAX && row.postponed < 5) {
+      await env.DB.prepare("UPDATE alerts SET at = ?, postponed = postponed + 1 WHERE rowid = ?").bind(newAt, row.rid).run();
+      console.log(`alerte repoussée : retard ${Math.round(delay)} s`);
+      continue;
+    }
+    await env.DB.prepare("UPDATE alerts SET title = ?, body = ? WHERE rowid = ?").bind(live.title, live.body, row.rid).run();
+    ready.push(row);
+  }
+  const bySub = new Map();
+  for (const row of ready) {
     if (!bySub.has(row.sub_id)) bySub.set(row.sub_id, { endpoint: row.endpoint, rows: [] });
     bySub.get(row.sub_id).rows.push(row.rid);
   }
@@ -135,7 +268,7 @@ async function sendDue(env, onlySub = null) {
       env.DB.prepare("DELETE FROM subs WHERE updated < ?").bind(now - 30 * 86400000),
     ]);
   }
-  return due.results.length;
+  return ready.length;
 }
 
 // ---------- Calendrier .ics par lien d'abonnement ----------
@@ -189,13 +322,25 @@ async function handle(request, env, path) {
     const alerts = (Array.isArray(body.alerts) ? body.alerts : [])
       .filter((a) => Number.isFinite(a.at) && a.at > now - 60000 && a.at < now + HORIZON)
       .slice(0, MAX_ALERTS);
+    // Parcours du bus pour vérifier le retard (facultatif) : contrôlé et limité en taille
+    const checkJson = (c) => {
+      if (!c || typeof c !== "object" || !Array.isArray(c.pts) || c.pts.length < 1 || c.pts.length > 40) return null;
+      if (!c.pts.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
+      if (![c.dep, c.walk, c.before].every(Number.isFinite)) return null;
+      const clean = { route: String(c.route).slice(0, 10), dest: (c.dest || []).slice(0, 2).map((x) => String(x).slice(0, 60)),
+        pts: c.pts, first: Boolean(c.first), dep: c.dep, walk: c.walk, before: c.before, kind: c.kind === "back" ? "back" : "go",
+        ev: String(c.ev || "").slice(0, 60), evStart: String(c.evStart || "").slice(0, 5), line: String(c.line || "").slice(0, 10),
+        stop: String(c.stop || "").slice(0, 60) };
+      const text = JSON.stringify(clean);
+      return text.length <= 4000 ? text : null;
+    };
     const statements = [
       env.DB.prepare(`INSERT INTO subs (id, token_hash, endpoint, updated) VALUES (?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET endpoint = excluded.endpoint, updated = excluded.updated`)
         .bind(body.id, await sha256(body.token), endpoint.href, now),
       env.DB.prepare("DELETE FROM alerts WHERE sub_id = ? AND sent = 0").bind(body.id),
-      ...alerts.map((a) => env.DB.prepare("INSERT INTO alerts (sub_id, at, title, body, tag, sent) VALUES (?, ?, ?, ?, ?, 0)")
-        .bind(body.id, Math.round(a.at), clean(a.title), clean(a.body), clean(a.tag).slice(0, 60))),
+      ...alerts.map((a) => env.DB.prepare("INSERT INTO alerts (sub_id, at, title, body, tag, sent, check_json) VALUES (?, ?, ?, ?, ?, 0, ?)")
+        .bind(body.id, Math.round(a.at), clean(a.title), clean(a.body), clean(a.tag).slice(0, 60), checkJson(a.check))),
     ];
     await env.DB.batch(statements);
     return [{ ok: true, alerts: alerts.length }, 200];
