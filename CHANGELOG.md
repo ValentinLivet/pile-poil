@@ -8,6 +8,14 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.10.1 — 2026-12-14
+
+- Temps de marche saisis dans deux cases « min » et « s » (plus de format m:ss).
+- Les rappels pressants s'arrêtent aussi tout seuls quand l'appli ouverte voit que tu te mets en route vers l'arrêt.
+- Le compte à rebours (« dans 11 h 52 ») ne se coupe plus en fin de ligne.
+- Le bouton « Passer » du tuto d'accueil répond sur toute sa surface (il était en partie recouvert par les pages du carrousel).
+- Correctif : les vibrations, le bouton « Je pars » des notifications et le réglage « Rappels pressants » de la 0.10.0 n'étaient pas tous actifs.
+
 ## 0.10.0 — 2026-12-14 : alertes par niveaux (tranquille / bon pas / course)
 
 - Pour chaque lieu d'un trajet : temps pour rejoindre l'arrêt **tranquillement**, **en courant** et **d'un bon pas** (en minutes:secondes,

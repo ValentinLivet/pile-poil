@@ -216,8 +216,7 @@ async function applyTripPlaces() {
     if (!stop) { $("trip-editor-error").textContent = `Aucun arrêt à moins de ${PLAN.walkMax} m de « ${placeTitle(place)} ».`; return; }
     editor.stops[side] = stop;
     $(`trip-${side}-stop`).value = stop.name;
-    $(`trip-${side}-walk`).value = "…";
-    $(`trip-${side}-walk`).value = await tripWalkMinutes(place, stop);
+    setDuration(`trip-${side}-walk`, await tripWalkMinutes(place, stop));
   }));
 }
 

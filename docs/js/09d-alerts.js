@@ -244,6 +244,28 @@ async function computeAlerts(now) {
   return list.sort((a, b) => a.at - b.at);
 }
 
+// ---------- Arrêt automatique des rappels pressants ----------
+// Appli ouverte : dès qu'on voit que tu t'es mis en route (tu t'es rapproché de l'arrêt où tu prends le bus de plus de 80 m
+// depuis la première position vue, ou tu es à moins de 120 m), les rappels « Presse-toi » / « Cours ! » ne servent plus :
+// on prévient le serveur, comme avec « Je pars ». (Une appli web ne lit pas la position en arrière-plan : appli fermée,
+// c'est le bouton « Je pars » de la notification qui sert.)
+let lastAutoAck = 0;
+let walkRef = null; // { stopId, meters } : première distance à l'arrêt vue pendant cette fenêtre
+function autoAckDeparture(latlng) {
+  const now = Date.now();
+  if (!alerts.settings.on || !alerts.settings.urgent || now - lastAutoAck < 120000) return;
+  const next = upcomingMoves(new Date(now), 1)[0];
+  if (!next || next.time.getTime() - now > 100 * 60000) { walkRef = null; return; }
+  const place = placeOf(next.event);
+  const board = place && stopById((next.type === "go" ? place.other : place.here).stop);
+  if (!board) return;
+  const meters = metersBetween({ lat: latlng[0], lon: latlng[1] }, board);
+  if (!walkRef || walkRef.stopId !== board.id) walkRef = { stopId: board.id, meters };
+  if (meters > 120 && meters > walkRef.meters - 80) return;
+  lastAutoAck = now;
+  alertsPost("/ack", {}).catch(() => { lastAutoAck = 0; });
+}
+
 // ---------- Synchronisation avec le serveur ----------
 
 function setAlertsStatus(text) {
@@ -338,7 +360,8 @@ function renderAlertSettings() {
   $("set-alerts").checked = alerts.settings.on;
   $("alerts-before").value = alerts.settings.before;
   $("set-alerts-back").checked = alerts.settings.back;
-  for (const id of ["row-alert-before", "row-alert-back", "row-alert-test"]) $(id).hidden = !alerts.settings.on;
+  $("set-alerts-urgent").checked = alerts.settings.urgent;
+  for (const id of ["row-alert-before", "row-alert-back", "row-alert-urgent", "row-alert-test"]) $(id).hidden = !alerts.settings.on;
   setAlertsStatus(describeSync());
 }
 

@@ -48,9 +48,20 @@ function formatDuration(minutes) {
   const m = Math.floor(total / 60), sec = total % 60;
   return sec ? (m ? `${m} min ${sec} s` : `${sec} s`) : `${m} min`;
 }
-function formatClock(minutes) {
-  const total = Math.round(minutes * 60);
-  return total % 60 ? `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}` : String(total / 60);
+
+// Champs « min » + « s » (éditeur de trajet) : setDuration remplit (vide si 0), readDuration lit ->
+// { minutes, empty, valid }
+function setDuration(id, minutes) {
+  const total = minutes > 0 ? Math.round(minutes * 60) : null;
+  $(id).querySelector(".dur-m").value = total === null ? "" : Math.floor(total / 60);
+  $(id).querySelector(".dur-s").value = total === null ? "" : total % 60;
+}
+function readDuration(id) {
+  const mText = $(id).querySelector(".dur-m").value.trim(), sText = $(id).querySelector(".dur-s").value.trim();
+  if (mText === "" && sText === "") return { minutes: 0, empty: true, valid: true };
+  const m = Number(mText || 0), s = Number(sText || 0);
+  const valid = Number.isInteger(m) && Number.isInteger(s) && m >= 0 && s >= 0 && s <= 59 && m * 60 + s <= 3600;
+  return { minutes: valid ? Math.round(m * 60 + s) / 60 : 0, empty: false, valid };
 }
 
 // Lieu valide = nom texte + arrêt texte + temps pour rejoindre l'arrêt (minutes, secondes possibles) :
@@ -313,8 +324,9 @@ function minutesBetween(later, earlier) {
 
 function countdown(minutes) {
   if (minutes <= 0) return "maintenant";
-  if (minutes < 60) return `dans ${minutes} min`;
-  return `dans ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+  // Espaces insécables : « 11 h 52 » ne se coupe jamais en fin de ligne
+  if (minutes < 60) return `dans\u00a0${minutes}\u00a0min`;
+  return `dans\u00a0${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}`;
 }
 
 // Onglets des trajets (affichés s'il y en a plusieurs)
@@ -593,9 +605,9 @@ function openTripEditor(existing) {
     editor.stops[side] = stop;
     $(`trip-${side}-name`).value = x[side].name;
     $(`trip-${side}-stop`).value = stop ? stop.name : "";
-    $(`trip-${side}-walk`).value = formatClock(x[side].walk);
-    $(`trip-${side}-run`).value = x[side].run ? formatClock(x[side].run) : "";
-    $(`trip-${side}-fast`).value = x[side].fast ? formatClock(x[side].fast) : "";
+    setDuration(`trip-${side}-walk`, x[side].walk);
+    setDuration(`trip-${side}-run`, x[side].run);
+    setDuration(`trip-${side}-fast`, x[side].fast);
     $(`trip-${side}-levels`).open = Boolean(x[side].run || x[side].fast);
     $(`trip-${side}-results`).innerHTML = "";
   }
@@ -615,15 +627,15 @@ function saveTripEditor() {
       $("trip-editor-error").textContent = "Choisis un arrêt dans la liste pour chaque lieu.";
       return;
     }
-    // Temps saisis en « m:ss » ou en minutes ; vide = non mesuré (marche : 0, course et bon pas : calculés)
+    // Temps saisis en minutes et secondes ; vide = non mesuré (marche : 0, course et bon pas : calculés)
     const times = {};
     for (const key of ["walk", "run", "fast"]) {
-      const text = $(`trip-${side}-${key}`).value.trim();
-      times[key] = text === "" ? 0 : parseDuration(text);
-      if (times[key] === null) {
-        $("trip-editor-error").textContent = "Temps illisible : écris par exemple 4:30 (minutes:secondes) ou 5 (minutes).";
+      const value = readDuration(`trip-${side}-${key}`);
+      if (!value.valid) {
+        $("trip-editor-error").textContent = "Temps illisible : minutes entre 0 et 60, secondes entre 0 et 59.";
         return;
       }
+      times[key] = value.minutes;
     }
     if (times.run && times.run > times.walk && times.walk) {
       $("trip-editor-error").textContent = "En courant, tu vas plus vite qu'en marchant : le temps de course doit être plus court.";

@@ -3,7 +3,7 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "pile-poil-v16";
+const CACHE = "pile-poil-v17";
 const PUSH_CONFIG = "pile-poil-push"; // adresse du serveur d'alertes + identifiant (écrit par js/09d-alerts.js)
 
 // Fichiers indispensables, téléchargés dès l'installation
@@ -125,10 +125,19 @@ self.addEventListener("push", (event) => {
     if (!list.length) {
       list = [{ title: "Pile Poil", body: "C'est bientôt l'heure de partir : ouvre l'appli pour voir ton bus.", tag: "pile-poil" }];
     }
-    await Promise.all(list.map((a) => self.registration.showNotification(a.title, {
-      body: a.body, tag: a.tag, renotify: true, icon: "icons/blank-96.png", badge: "icons/badge-96.png",
-      timestamp: a.at || Date.now(), data: { url: "./?view=trip" },
-    })));
+    await Promise.all(list.map((a) => {
+      // Alertes de départ : « -l2 » = presse-toi, « -l3 » = cours (vibrations plus fortes) ; bouton « Je pars »
+      // qui annule les rappels suivants. Les autres alertes (test, changement…) restent simples.
+      const leaving = /^(go|back)-/.test(a.tag || "");
+      const level = /-l([23])$/.exec(a.tag || "");
+      const vibrate = level ? (level[1] === "3" ? [500, 150, 500, 150, 500, 150, 500] : [300, 120, 300]) : [200];
+      return self.registration.showNotification(a.title, {
+        body: a.body, tag: a.tag, renotify: true, icon: "icons/blank-96.png", badge: "icons/badge-96.png",
+        timestamp: a.at || Date.now(), data: { url: "./?view=trip", tag: a.tag }, vibrate,
+        requireInteraction: Boolean(level),
+        actions: leaving ? [{ action: "left", title: "Je pars" }] : [],
+      });
+    }));
   })());
 });
 

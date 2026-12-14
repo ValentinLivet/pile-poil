@@ -861,7 +861,7 @@ input.switch:checked { background: var(--brand); }
   font-size: 14px; text-align: left; }
 .tuto-panel > .settings-btn { margin-top: 12px; }
 .tuto-card { position: relative; touch-action: pan-y; } /* glissement horizontal géré par l'appli */
-.tuto-skip { position: absolute; top: 12px; right: 14px; }
+.tuto-skip { position: absolute; top: 6px; right: 8px; z-index: 5; padding: 8px 10px; } /* au-dessus des pages du carrousel */
 .tuto-actions .settings-btn { margin: 0; }
 .tuto-actions .settings-btn[hidden] { display: none; }
 .tuto-dots { display: flex; gap: 7px; justify-content: center; margin: 18px 0 14px; }
@@ -1001,4 +1001,9 @@ input.switch:checked { background: var(--brand); }
 .place-levels { margin-top: 8px; font-size: 14px; }
 .place-levels summary { cursor: pointer; color: var(--muted); }
 .place-levels label { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.place-levels input, .place label input[type="text"] { width: 6.5em; }
+.dur-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.dur { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.dur input { width: 3.6em; text-align: center; }
+
+/* Compte à rebours et pastilles : jamais coupés en fin de ligne */
+.leave-chip, .sched-leave em, .trip-in { white-space: nowrap; }

@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=92"></script>
+  <script src="js/00-theme.js?v=93"></script>
   <title>Pile Poil · bus de Belfort en temps réel</title>
   <meta name="description" content="Les bus Optymo de Belfort en temps réel : carte, horaires, trajets avec l'heure pour partir pile à l'heure, et alertes de départ. Gratuit, sans compte.">
   <!-- Aperçu quand on partage le lien (messageries, réseaux) -->
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=56">
+  <link rel="stylesheet" href="style.css?v=57">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -161,11 +161,11 @@
       <input id="trip-a-name" aria-label="Nom du lieu 1" type="text" maxlength="30" placeholder="Nom (ex. Maison)" autocomplete="off">
       <input id="trip-a-stop" aria-label="Arrêt du lieu 1" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-a-results" class="picker-results"></ul>
-      <label>Temps pour rejoindre l'arrêt, tranquillement <input id="trip-a-walk" type="text" inputmode="text" maxlength="6" placeholder="4:30" autocomplete="off"></label>
+      <div class="dur-row" role="group" aria-label="Temps pour rejoindre l'arrêt, tranquillement"><span>Temps pour rejoindre l'arrêt, tranquillement</span><span class="dur" id="trip-a-walk"><input type="number" class="dur-m" min="0" max="60" inputmode="numeric" placeholder="0" aria-label="Minutes"> min <input type="number" class="dur-s" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Secondes"> s</span></div>
       <details id="trip-a-levels" class="place-levels">
         <summary>Marche rapide et course (facultatif)</summary>
-        <label>En courant <input id="trip-a-run" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt en courant"></label>
-        <label>D'un bon pas <input id="trip-a-fast" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt d'un bon pas"></label>
+        <div class="dur-row" role="group" aria-label="En courant"><span>En courant</span><span class="dur" id="trip-a-run"><input type="number" class="dur-m" min="0" max="60" inputmode="numeric" placeholder="0" aria-label="Minutes"> min <input type="number" class="dur-s" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Secondes"> s</span></div>
+        <div class="dur-row" role="group" aria-label="D'un bon pas"><span>D'un bon pas</span><span class="dur" id="trip-a-fast"><input type="number" class="dur-m" min="0" max="60" inputmode="numeric" placeholder="0" aria-label="Minutes"> min <input type="number" class="dur-s" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Secondes"> s</span></div>
       </details>
     </fieldset>
     <fieldset class="place">
@@ -174,14 +174,14 @@
       <input id="trip-b-name" aria-label="Nom du lieu 2" type="text" maxlength="30" placeholder="Nom (ex. Travail)" autocomplete="off">
       <input id="trip-b-stop" aria-label="Arrêt du lieu 2" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-b-results" class="picker-results"></ul>
-      <label>Temps pour rejoindre l'arrêt, tranquillement <input id="trip-b-walk" type="text" inputmode="text" maxlength="6" placeholder="4:30" autocomplete="off"></label>
+      <div class="dur-row" role="group" aria-label="Temps pour rejoindre l'arrêt, tranquillement"><span>Temps pour rejoindre l'arrêt, tranquillement</span><span class="dur" id="trip-b-walk"><input type="number" class="dur-m" min="0" max="60" inputmode="numeric" placeholder="0" aria-label="Minutes"> min <input type="number" class="dur-s" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Secondes"> s</span></div>
       <details id="trip-b-levels" class="place-levels">
         <summary>Marche rapide et course (facultatif)</summary>
-        <label>En courant <input id="trip-b-run" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt en courant"></label>
-        <label>D'un bon pas <input id="trip-b-fast" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt d'un bon pas"></label>
+        <div class="dur-row" role="group" aria-label="En courant"><span>En courant</span><span class="dur" id="trip-b-run"><input type="number" class="dur-m" min="0" max="60" inputmode="numeric" placeholder="0" aria-label="Minutes"> min <input type="number" class="dur-s" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Secondes"> s</span></div>
+        <div class="dur-row" role="group" aria-label="D'un bon pas"><span>D'un bon pas</span><span class="dur" id="trip-b-fast"><input type="number" class="dur-m" min="0" max="60" inputmode="numeric" placeholder="0" aria-label="Minutes"> min <input type="number" class="dur-s" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="Secondes"> s</span></div>
       </details>
     </fieldset>
-    <p class="hint editor-hint">Écris les temps en minutes:secondes (4:30) ou en minutes (5). <b>Tranquillement</b> = marche + ta marge de sécurité (le bus peut passer 1 à 2 min en avance). <b>En courant</b> et <b>d'un bon pas</b> servent aux alertes par niveaux : laisse « auto » si tu ne les as pas mesurés (course ≈ 65 % du temps tranquille, bon pas = milieu).</p>
+    <p class="hint editor-hint">Écris les temps en minutes et secondes (ou seulement les minutes). <b>Tranquillement</b> = marche + ta marge de sécurité (le bus peut passer 1 à 2 min en avance). <b>En courant</b> et <b>d'un bon pas</b> servent aux alertes par niveaux : laisse vide si tu ne les as pas mesurés (course ≈ 65 % du temps tranquille, bon pas = milieu).</p>
     <p id="trip-editor-error" class="editor-error"></p>
     <div class="settings-actions editor-actions">
       <button id="btn-delete-trip" class="settings-btn danger">Supprimer</button>
@@ -771,21 +771,21 @@
   <script src="vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=92"></script>
-  <script src="js/02-lines-stops.js?v=92"></script>
-  <script src="js/03-stop-sheet.js?v=92"></script>
-  <script src="js/04-traffic.js?v=92"></script>
-  <script src="js/05-ui.js?v=92"></script>
-  <script src="js/06-buses.js?v=92"></script>
-  <script src="js/07-sharing.js?v=92"></script>
-  <script src="js/08-predictions.js?v=92"></script>
-  <script src="js/09-trip.js?v=92"></script>
-  <script src="js/09b-planner.js?v=92"></script>
-  <script src="js/09c-schedule.js?v=92"></script>
-  <script src="js/09d-alerts.js?v=92"></script>
-  <script src="js/09e-ics.js?v=92"></script>
-  <script src="js/09f-onboarding.js?v=92"></script>
-  <script src="js/09g-backup.js?v=92"></script>
-  <script src="js/10-main.js?v=92"></script>
+  <script src="js/01-base.js?v=93"></script>
+  <script src="js/02-lines-stops.js?v=93"></script>
+  <script src="js/03-stop-sheet.js?v=93"></script>
+  <script src="js/04-traffic.js?v=93"></script>
+  <script src="js/05-ui.js?v=93"></script>
+  <script src="js/06-buses.js?v=93"></script>
+  <script src="js/07-sharing.js?v=93"></script>
+  <script src="js/08-predictions.js?v=93"></script>
+  <script src="js/09-trip.js?v=93"></script>
+  <script src="js/09b-planner.js?v=93"></script>
+  <script src="js/09c-schedule.js?v=93"></script>
+  <script src="js/09d-alerts.js?v=93"></script>
+  <script src="js/09e-ics.js?v=93"></script>
+  <script src="js/09f-onboarding.js?v=93"></script>
+  <script src="js/09g-backup.js?v=93"></script>
+  <script src="js/10-main.js?v=93"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 
 // Version de l'appli (MAJEUR.MINEUR.CORRECTIF, voir CHANGELOG.md). Le « build » est le numéro ?v= des scripts dans index.html :
 // il monte à chaque mise en ligne et sert à forcer le rechargement des fichiers.
-const APP_VERSION = "0.10.0";
+const APP_VERSION = "0.10.1";
 const appBuild = () => (document.querySelector('script[src*="10-main.js"]')?.getAttribute("src") || "").split("v=")[1] || "?";
 const appVersionText = () => `${APP_VERSION} (build ${appBuild()})`;
 

@@ -102,6 +102,7 @@ function locateUser(silent = false) {
         centerOnNextFix = false;
       }
       autoTripDirection(latlng);
+      if (typeof autoAckDeparture === "function") autoAckDeparture(latlng);
     },
     (err) => {
       $("btn-locate").classList.remove("active");
