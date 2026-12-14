@@ -138,6 +138,14 @@ async function computeAlerts(now) {
     for (const move of movesOn(day)) {
       if (move.type === "back" && !alerts.settings.back) continue;
       if (move.type === "go" && move.time <= now) continue;
+      // Retour dont le cours est fini : on ne refait l'alerte que si elle n'était pas encore due à l'heure prévue
+      // (calculée comme à la fin du cours). Sinon, ouvrir l'appli le soir recréerait « Pars avant… pour rentrer »
+      // pour le prochain bus venu, des heures après le cours.
+      if (move.type === "back" && move.time <= now) {
+        let planned = null;
+        try { planned = await busForMove(move, move.time); } catch { /* horaires indisponibles */ }
+        if (!planned || planned.none || planned.walkOnly || planned.leave.getTime() - before < now.getTime() - 60000) continue;
+      }
       let bus = null;
       try { bus = await busForMove(move, now); } catch { /* horaires indisponibles */ }
       // Aucun bus n'arrive à temps : on prévient une fois, 1 h avant la limite, pour prévoir autre chose

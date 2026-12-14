@@ -313,3 +313,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - `py scripts/measure_precision.py --selftest` : bus simulés avec retard connu (retrouvé à ±8 s ; B et C battent A). Pas encore
   testé sur de vraies données (jeton d'export non disponible dans cette session) : à lancer vers le 9 janvier 2027.
 - Limite : la « vérité » est elle-même estimée (positions toutes les 20-40 s, horodate à la minute) : ±15 à 20 s.
+- FAIT (2026-12-14, v90) : alerte « Pars avant… pour rentrer » reçue à 21 h pour un cours fini à 17 h. Cause : chaque synchro
+  recalculait le retour avec « maintenant » comme heure de départ, donc le prochain bus venu, alerte envoyée dans la minute.
+  Correctif (computeAlerts, 09d-alerts.js) : pour un cours fini, on ne garde l'alerte que si son heure prévue (calculée comme à
+  la fin du cours) n'est pas encore passée.
