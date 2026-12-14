@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=91"></script>
+  <script src="js/00-theme.js?v=92"></script>
   <title>Pile Poil · bus de Belfort en temps réel</title>
   <meta name="description" content="Les bus Optymo de Belfort en temps réel : carte, horaires, trajets avec l'heure pour partir pile à l'heure, et alertes de départ. Gratuit, sans compte.">
   <!-- Aperçu quand on partage le lien (messageries, réseaux) -->
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=55">
+  <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -161,7 +161,12 @@
       <input id="trip-a-name" aria-label="Nom du lieu 1" type="text" maxlength="30" placeholder="Nom (ex. Maison)" autocomplete="off">
       <input id="trip-a-stop" aria-label="Arrêt du lieu 1" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-a-results" class="picker-results"></ul>
-      <label>Temps pour rejoindre l'arrêt <input id="trip-a-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
+      <label>Temps pour rejoindre l'arrêt, tranquillement <input id="trip-a-walk" type="text" inputmode="text" maxlength="6" placeholder="4:30" autocomplete="off"></label>
+      <details id="trip-a-levels" class="place-levels">
+        <summary>Marche rapide et course (facultatif)</summary>
+        <label>En courant <input id="trip-a-run" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt en courant"></label>
+        <label>D'un bon pas <input id="trip-a-fast" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt d'un bon pas"></label>
+      </details>
     </fieldset>
     <fieldset class="place">
       <legend>Lieu 2</legend>
@@ -169,9 +174,14 @@
       <input id="trip-b-name" aria-label="Nom du lieu 2" type="text" maxlength="30" placeholder="Nom (ex. Travail)" autocomplete="off">
       <input id="trip-b-stop" aria-label="Arrêt du lieu 2" type="search" placeholder="Arrêt de bus le plus proche" autocomplete="off">
       <ul id="trip-b-results" class="picker-results"></ul>
-      <label>Temps pour rejoindre l'arrêt <input id="trip-b-walk" type="number" min="0" max="60" inputmode="numeric"> min</label>
+      <label>Temps pour rejoindre l'arrêt, tranquillement <input id="trip-b-walk" type="text" inputmode="text" maxlength="6" placeholder="4:30" autocomplete="off"></label>
+      <details id="trip-b-levels" class="place-levels">
+        <summary>Marche rapide et course (facultatif)</summary>
+        <label>En courant <input id="trip-b-run" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt en courant"></label>
+        <label>D'un bon pas <input id="trip-b-fast" type="text" inputmode="text" maxlength="6" placeholder="auto" autocomplete="off" aria-label="Temps pour rejoindre l'arrêt d'un bon pas"></label>
+      </details>
     </fieldset>
-    <p class="hint editor-hint">Temps pour rejoindre l'arrêt = marche + ta marge de sécurité (le bus peut passer 1 à 2 min en avance).</p>
+    <p class="hint editor-hint">Écris les temps en minutes:secondes (4:30) ou en minutes (5). <b>Tranquillement</b> = marche + ta marge de sécurité (le bus peut passer 1 à 2 min en avance). <b>En courant</b> et <b>d'un bon pas</b> servent aux alertes par niveaux : laisse « auto » si tu ne les as pas mesurés (course ≈ 65 % du temps tranquille, bon pas = milieu).</p>
     <p id="trip-editor-error" class="editor-error"></p>
     <div class="settings-actions editor-actions">
       <button id="btn-delete-trip" class="settings-btn danger">Supprimer</button>
@@ -449,6 +459,12 @@
           « Envoyer une alerte test » vérifie que tout marche.</p>
         <p>Une alerte avant le premier horaire de la journée, une avant le retour après le dernier. Juste avant l'envoi,
           le serveur vérifie la position du bus : s'il est en retard, l'alerte est repoussée d'autant.</p>
+        <p><b>Trois niveaux, trois notifications.</b> Pour chaque lieu, tu peux noter le temps pour rejoindre l'arrêt
+          <b>tranquillement</b>, <b>d'un bon pas</b> et <b>en courant</b> (chronomètre-toi une fois ; sinon l'appli calcule : course ≈ 65 %
+          du temps tranquille, bon pas = milieu). La 1re notification dit « pars avant … » (tranquille), la 2e « presse-toi » (bon pas),
+          la 3e « cours ! » (dernier moment). L'écran Trajet affiche les trois heures limites et change de couleur en direct.
+          Si tu es déjà parti, touche <b>Je pars</b> sur la notification : les suivantes sont annulées. Le réglage
+          « Rappels pressants » (Réglages) coupe la 2e et la 3e.</p>
         <p><b>Rien ne s'affiche ?</b></p>
         <ul>
           <li>Notifications bloquées : dans Chrome, cadenas à gauche de l'adresse › Autorisations › Notifications.</li>
@@ -538,6 +554,8 @@
           <span><input id="alerts-before" type="number" min="0" max="30" inputmode="numeric"> min</span></label>
         <label id="row-alert-back" class="settings-row" hidden><span>Aussi pour rentrer<small>Après le dernier horaire de la journée</small></span>
           <input id="set-alerts-back" type="checkbox" class="switch"></label>
+        <label id="row-alert-urgent" class="settings-row" hidden><span>Rappels pressants<small>2e et 3e notification (« Presse-toi », « Cours ! ») avec vibrations si tu n'es pas parti ; touche « Je pars » pour les annuler</small></span>
+          <input id="set-alerts-urgent" type="checkbox" class="switch"></label>
         <div id="row-alert-test" class="settings-row" hidden><button id="btn-alert-test" class="settings-btn ghost">Envoyer une alerte test</button></div>
       </div>
       <p class="hint">Une alerte avant l'aller du matin et une avant le retour, même appli fermée. Les alertes des 7 prochains
@@ -753,21 +771,21 @@
   <script src="vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=91"></script>
-  <script src="js/02-lines-stops.js?v=91"></script>
-  <script src="js/03-stop-sheet.js?v=91"></script>
-  <script src="js/04-traffic.js?v=91"></script>
-  <script src="js/05-ui.js?v=91"></script>
-  <script src="js/06-buses.js?v=91"></script>
-  <script src="js/07-sharing.js?v=91"></script>
-  <script src="js/08-predictions.js?v=91"></script>
-  <script src="js/09-trip.js?v=91"></script>
-  <script src="js/09b-planner.js?v=91"></script>
-  <script src="js/09c-schedule.js?v=91"></script>
-  <script src="js/09d-alerts.js?v=91"></script>
-  <script src="js/09e-ics.js?v=91"></script>
-  <script src="js/09f-onboarding.js?v=91"></script>
-  <script src="js/09g-backup.js?v=91"></script>
-  <script src="js/10-main.js?v=91"></script>
+  <script src="js/01-base.js?v=92"></script>
+  <script src="js/02-lines-stops.js?v=92"></script>
+  <script src="js/03-stop-sheet.js?v=92"></script>
+  <script src="js/04-traffic.js?v=92"></script>
+  <script src="js/05-ui.js?v=92"></script>
+  <script src="js/06-buses.js?v=92"></script>
+  <script src="js/07-sharing.js?v=92"></script>
+  <script src="js/08-predictions.js?v=92"></script>
+  <script src="js/09-trip.js?v=92"></script>
+  <script src="js/09b-planner.js?v=92"></script>
+  <script src="js/09c-schedule.js?v=92"></script>
+  <script src="js/09d-alerts.js?v=92"></script>
+  <script src="js/09e-ics.js?v=92"></script>
+  <script src="js/09f-onboarding.js?v=92"></script>
+  <script src="js/09g-backup.js?v=92"></script>
+  <script src="js/10-main.js?v=92"></script>
 </body>
 </html>

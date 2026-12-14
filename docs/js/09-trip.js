@@ -33,13 +33,74 @@ function saveSettings() {
   writeStorage("tripSettings", trip.settings);
 }
 
-// Lieu valide = nom texte + arrêt texte + marche en minutes
+// Durées saisies : « 3:20 » (minutes:secondes), « 3,5 » ou « 5 » (minutes) -> minutes (décimales), ou null si illisible
+function parseDuration(text) {
+  const t = String(text ?? "").trim().replace(",", ".").replace(/\s*(min|m)\s*/i, ":").replace(/\s*s$/i, "");
+  if (t === "" || t === ":") return null;
+  const clock = /^(\d{1,2}):(\d{1,2})$/.exec(t);
+  const minutes = clock ? Number(clock[1]) + Number(clock[2]) / 60 : /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+  return Number.isFinite(minutes) && minutes <= 60 ? Math.round(minutes * 60) / 60 : null;
+}
+
+// Minutes -> « 3 min 20 s » (affichage) ; formatClock -> « 3:20 » ou « 5 » (champs de saisie)
+function formatDuration(minutes) {
+  const total = Math.round(minutes * 60);
+  const m = Math.floor(total / 60), sec = total % 60;
+  return sec ? (m ? `${m} min ${sec} s` : `${sec} s`) : `${m} min`;
+}
+function formatClock(minutes) {
+  const total = Math.round(minutes * 60);
+  return total % 60 ? `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}` : String(total / 60);
+}
+
+// Lieu valide = nom texte + arrêt texte + temps pour rejoindre l'arrêt (minutes, secondes possibles) :
+// walk = tranquillement (marge comprise), run = en courant, fast = d'un bon pas (0 = pas mesuré, calculé)
 function cleanPlace(place, fallbackName) {
+  const minutes = (value) => {
+    const n = typeof value === "number" ? value : parseDuration(value);
+    return Number.isFinite(n) ? Math.max(0, Math.min(60, Math.round(n * 60) / 60)) : 0;
+  };
   return {
     name: typeof place?.name === "string" && place.name.trim() ? place.name.trim().slice(0, 30) : fallbackName,
     stop: typeof place?.stop === "string" ? place.stop : "",
-    walk: Math.max(0, Math.min(60, parseInt(place?.walk, 10) || 0)),
+    walk: minutes(place?.walk),
+    run: minutes(place?.run),
+    fast: minutes(place?.fast),
   };
+}
+
+// Les 3 niveaux pour rejoindre l'arrêt (en minutes) : tranquille (calm) >= bon pas (fast) >= course (run).
+// Course non mesurée : 65 % du temps tranquille ; bon pas non mesuré : milieu entre les deux.
+// extra = marche en plus (arrêt voisin pour une correspondance), augmentée dans la même proportion.
+const RUN_RATIO = 0.65;
+function walkLevels(place, extra = 0) {
+  const calm = place.walk;
+  const run = place.run > 0 ? Math.min(place.run, calm) : calm * RUN_RATIO;
+  const fast = place.fast > 0 ? Math.max(run, Math.min(place.fast, calm)) : (calm + run) / 2;
+  const grow = (value) => value + (calm > 0 ? extra * (value / calm) : extra);
+  return { calm: calm + extra, fast: grow(fast), run: grow(run), measured: place.run > 0 };
+}
+
+// Dernier moment pour partir à chaque niveau (Date) : level = "calm", "fast" ou "run"
+function levelTime(bus, level) {
+  return new Date(bus.departure.getTime() - bus.levels[level] * 60000);
+}
+
+// Les 3 niveaux sous l'heure limite, celui du moment en évidence (« Course » en pointillés si le temps n'est pas mesuré)
+function levelsBar(bus, level) {
+  const item = (n, label, key) =>
+    `<span class="lv-item lv${n}${level === n ? " on" : ""}">${label} <b>${formatTime(levelTime(bus, key))}</b></span>`;
+  return `<div class="levels" aria-label="Heures limites selon l'allure">${item(1, "Tranquille", "calm")}${item(2, "Bon pas", "fast")}${item(3, "Course", "run")}</div>`;
+}
+
+// Niveau de départ à l'instant now pour un bus : 1 tranquille, 2 d'un bon pas, 3 en courant, 4 trop tard
+function leaveLevel(bus, now) {
+  const left = bus.departure.getTime() - now.getTime();
+  const lv = bus.levels;
+  if (left >= lv.calm * 60000) return 1;
+  if (left >= lv.fast * 60000) return 2;
+  if (left >= lv.run * 60000) return 3;
+  return 4;
 }
 
 function loadTrips() {
@@ -298,7 +359,6 @@ async function renderTrip() {
   const to = aller ? current.b : current.a;
   const fromId = from.stop;
   const toId = to.stop;
-  const walk = from.walk;
   const fromName = stopById(fromId).name;
 
   $("trip-route").textContent = `${from.name} → ${to.name}`;
@@ -314,12 +374,12 @@ async function renderTrip() {
   }
 
   // Heure limite pour partir = départ du bus - temps pour rejoindre l'arrêt (marge comprise)
-  const withLeave = trips.map((t) => ({
-    ...t,
-    leave: new Date(t.departure - (walk + (t.walkFrom || 0)) * 60000),
-  }));
-  // Le prochain bus qu'on peut encore attraper en partant maintenant
-  const catchable = withLeave.filter((t) => t.leave >= now - 30000);
+  const withLeave = trips.map((t) => {
+    const levels = walkLevels(from, t.walkFrom || 0);
+    return { ...t, levels, leave: new Date(t.departure - levels.calm * 60000), leaveRun: new Date(t.departure - levels.run * 60000) };
+  });
+  // Le prochain bus qu'on peut encore attraper en partant maintenant, même en courant
+  const catchable = withLeave.filter((t) => t.leaveRun >= now - 30000);
   const next = catchable[0];
 
   const wb = walkBikeMinutes(fromId, toId);
@@ -332,12 +392,14 @@ async function renderTrip() {
   }
 
   const leaveIn = minutesBetween(next.leave, now);
-  const urgent = leaveIn <= 2;
+  const level = leaveLevel(next, now);
   $("trip-main").innerHTML = `
-    <div class="leave${urgent ? " urgent" : ""}">
+    <div class="leave lv${level}">
       <div class="leave-label">Pars de « ${escapeHtml(from.name)} » avant</div>
       <div class="leave-time">${formatTime(next.leave)}</div>
-      <span class="leave-chip">${urgent ? "Pars maintenant !" : countdown(leaveIn)}</span>
+      <span class="leave-chip">${level === 1 ? (leaveIn <= 1 ? "Pars maintenant !" : countdown(leaveIn))
+        : level === 2 ? "Presse-toi : d'un bon pas !" : "Cours ! Dernier moment"}</span>
+      ${levelsBar(next, level)}
       <div class="leave-bus">
         ${tripBadges(next)}
         <span>${tripVia(next)}</span>
@@ -351,12 +413,12 @@ async function renderTrip() {
       ${walkBikeHtml(wb, next.arrival, now)}
     </div>`;
 
-  // Bus suivants, plus le précédent s'il passe encore (attrapable en courant)
-  const missed = withLeave.filter((t) => t.leave < now - 30000 && t.departure > now);
+  // Bus suivants
   const list = $("trip-list");
   list.innerHTML = "";
-  for (const t of [...missed.slice(-1), ...catchable.slice(1, TRIP_SHOWN)]) {
-    const late = t.leave < now - 30000;
+  for (const t of catchable.slice(1, TRIP_SHOWN)) {
+    const lv = leaveLevel(t, now);
+    const late = lv > 1; // seulement attrapable d'un bon pas ou en courant
     const li = document.createElement("li");
     li.className = late ? "late" : "";
     li.innerHTML = `
@@ -364,7 +426,7 @@ async function renderTrip() {
       <span class="trip-times">
         <strong class="${t.delay === null ? "" : `live ${delayClass(t.delay)}`}">${formatTime(t.departure)}</strong>
         → ${formatTime(t.arrival)}
-        <small>${t.legs ? `${tripVia(t)} · ` : ""}${late ? "trop tard sauf en courant" : `partir avant ${formatTime(t.leave)}`}
+        <small>${t.legs ? `${tripVia(t)} · ` : ""}${lv === 3 ? `en courant, avant ${formatTime(levelTime(t, "run"))}` : lv === 2 ? `d'un bon pas, avant ${formatTime(levelTime(t, "fast"))}` : `partir avant ${formatTime(t.leave)}`}
           · ${tripDelayHtml(t)}</small>
       </span>
       <span class="trip-in">${countdown(minutesBetween(t.departure, now))}</span>`;
@@ -490,7 +552,7 @@ function renderTripSettings() {
     row.className = "settings-row trip-row";
     const stopName = (id) => escapeHtml(stopById(id)?.name || "arrêt ?");
     row.innerHTML = `<span>${escapeHtml(x.a.name)} ⇄ ${escapeHtml(x.b.name)}
-      <small>${stopName(x.a.stop)} ⇄ ${stopName(x.b.stop)} · arrêt à ${x.a.walk} / ${x.b.walk} min</small></span>
+      <small>${stopName(x.a.stop)} ⇄ ${stopName(x.b.stop)} · arrêt à ${formatDuration(x.a.walk)} / ${formatDuration(x.b.walk)}</small></span>
       <span class="trip-row-edit">Modifier</span>`;
     row.addEventListener("click", () => openTripEditor(x));
     list.appendChild(row);
@@ -531,7 +593,10 @@ function openTripEditor(existing) {
     editor.stops[side] = stop;
     $(`trip-${side}-name`).value = x[side].name;
     $(`trip-${side}-stop`).value = stop ? stop.name : "";
-    $(`trip-${side}-walk`).value = x[side].walk;
+    $(`trip-${side}-walk`).value = formatClock(x[side].walk);
+    $(`trip-${side}-run`).value = x[side].run ? formatClock(x[side].run) : "";
+    $(`trip-${side}-fast`).value = x[side].fast ? formatClock(x[side].fast) : "";
+    $(`trip-${side}-levels`).open = Boolean(x[side].run || x[side].fast);
     $(`trip-${side}-results`).innerHTML = "";
   }
   $("trip-editor-title").textContent = existing ? "Modifier le trajet" : "Nouveau trajet";
@@ -550,8 +615,21 @@ function saveTripEditor() {
       $("trip-editor-error").textContent = "Choisis un arrêt dans la liste pour chaque lieu.";
       return;
     }
-    places[side] = cleanPlace({ name: name || stop.name, stop: stop.id, walk: $(`trip-${side}-walk`).value },
-      stop.name);
+    // Temps saisis en « m:ss » ou en minutes ; vide = non mesuré (marche : 0, course et bon pas : calculés)
+    const times = {};
+    for (const key of ["walk", "run", "fast"]) {
+      const text = $(`trip-${side}-${key}`).value.trim();
+      times[key] = text === "" ? 0 : parseDuration(text);
+      if (times[key] === null) {
+        $("trip-editor-error").textContent = "Temps illisible : écris par exemple 4:30 (minutes:secondes) ou 5 (minutes).";
+        return;
+      }
+    }
+    if (times.run && times.run > times.walk && times.walk) {
+      $("trip-editor-error").textContent = "En courant, tu vas plus vite qu'en marchant : le temps de course doit être plus court.";
+      return;
+    }
+    places[side] = cleanPlace({ name: name || stop.name, stop: stop.id, ...times }, stop.name);
   }
   if (places.a.stop === places.b.stop) {
     $("trip-editor-error").textContent = "Les deux arrêts doivent être différents.";

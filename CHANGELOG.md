@@ -8,6 +8,16 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.10.0 — 2026-12-14 : alertes par niveaux (tranquille / bon pas / course)
+
+- Pour chaque lieu d'un trajet : temps pour rejoindre l'arrêt **tranquillement**, **en courant** et **d'un bon pas** (en minutes:secondes,
+  par exemple 3:20). Course et bon pas sont facultatifs : sinon calculés (course ≈ 65 % du temps tranquille, bon pas = milieu).
+- Écran Trajet : les trois heures limites sont affichées et le niveau du moment change de couleur en direct
+  (vert « pars tranquillement », orange « presse-toi », rouge « cours ! »). Un bus n'est plus considéré raté tant qu'on peut l'avoir en courant.
+- Alertes : une 1re notification (« pars avant … », avec les trois heures), puis une 2e « Presse-toi » et une 3e « Cours ! »
+  avec vibrations plus fortes. Bouton **Je pars** sur la notification pour annuler les suivantes ; réglage « Rappels pressants » pour les couper.
+- Serveur : une alerte déjà envoyée (ou annulée par « Je pars ») n'est plus recréée par une nouvelle synchro de l'appli.
+
 ## 0.9.0 — 2026-12-14 (build 91) : première version numérotée
 
 Tout ce qui existe depuis le début du développement (10 au 14 décembre 2026).

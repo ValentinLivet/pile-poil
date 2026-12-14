@@ -24,6 +24,7 @@ function loadAlertSettings() {
     on: s.on === true,
     before: Number.isFinite(s.before) ? Math.max(0, Math.min(30, Math.round(s.before))) : 5,
     back: s.back !== false,
+    urgent: s.urgent !== false, // 2e et 3e notification (« Presse-toi », « Cours ! ») si on n'est pas parti
   };
 }
 
@@ -176,13 +177,17 @@ async function computeAlerts(now) {
       // Avec correspondance : « bus 3 puis 23 (changement à République) »
       const lines = bus.legs ? `bus ${bus.legs.map((l) => state.routesById[l.routeId]?.short || "?").join(" puis ")}` : line;
       const via = bus.legs ? ` (${tripViaText(bus)})` : "";
+      // Les 3 niveaux : dernier moment pour partir tranquillement (leave), d'un bon pas, en courant
+      const lv = walkLevels(bus.from, bus.walkFrom || 0);
+      const leaveFast = new Date(bus.leave.getTime() + (lv.calm - lv.fast) * 60000);
+      const leaveRun = new Date(bus.leave.getTime() + (lv.calm - lv.run) * 60000);
       const path = await busCheck(bus);
       const boardName = bus.fromName || stopById(bus.from.stop).name;
       const transfers = bus.legs ? await Promise.all(bus.legs.slice(1).map((_, k) => transferCheck(bus.legs, k))) : [];
       const check = path && {
         ...path, dep: bus.scheduled.getTime(), walk: (bus.from.walk + (bus.walkFrom || 0)) * 60000, before, kind: move.type,
         ev: move.event.title, evStart: move.event.start, line: route ? route.short : "", stop: boardName,
-        xfer: transfers[0] || null,
+        xfer: transfers[0] || null, level: 1, fast: lv.fast * 60000, run: lv.run * 60000,
       };
       // Une alerte juste avant chaque changement : le serveur vérifie alors les deux bus en direct
       transfers.forEach((x, k) => {
@@ -200,9 +205,32 @@ async function computeAlerts(now) {
         title: move.type === "go"
           ? `Pars avant ${formatTime(bus.leave)} · ${move.event.title} à ${move.event.start}`
           : `Pars avant ${formatTime(bus.leave)} pour rentrer`,
-        body: `${lines} à ${formatTime(bus.departure)} à l'arrêt ${boardName}, arrivée à ${formatTime(bus.arrival)}${via}`,
+        body: `${lines} à ${formatTime(bus.departure)} à l'arrêt ${boardName}, arrivée à ${formatTime(bus.arrival)}${via}`
+          + `\nTranquille avant ${formatTime(bus.leave)} · bon pas ${formatTime(leaveFast)} · en courant ${formatTime(leaveRun)}`,
         tag: `${move.type}-${dateKey(day)}-${move.event.tripId}-${move.event.side}`,
       });
+      // Rappels pressants si on n'est pas parti (« Je pars » sur la notification les annule) :
+      // 2e au dernier moment pour partir tranquillement, 3e au dernier moment pour partir d'un bon pas
+      if (alerts.settings.urgent && check) {
+        const base = `${move.type}-${dateKey(day)}-${move.event.tripId}-${move.event.side}`;
+        const at2 = Math.floor(bus.leave.getTime() / 60000) * 60000;
+        const at3 = Math.floor(leaveFast.getTime() / 60000) * 60000;
+        const after = (at) => at > now.getTime() + 60000;
+        const firstAt = Math.floor(Math.max(bus.leave.getTime() - before, now.getTime() + 60000) / 60000) * 60000;
+        const spaced2 = at2 - firstAt >= 60000;
+        if (after(at2) && spaced2) {
+          list.push({ check: { ...check, level: 2, before: 0 }, at: at2,
+            title: `Presse-toi : pars maintenant · ${lines} à ${formatTime(bus.departure)}`,
+            body: `D'un bon pas jusqu'à l'arrêt ${boardName}. En courant, dernier moment à ${formatTime(leaveRun)}.`,
+            tag: `${base}-l2` });
+        }
+        if (after(at3) && at3 - (spaced2 && after(at2) ? at2 : firstAt) >= 60000) {
+          list.push({ check: { ...check, level: 3, before: 0, walk: lv.fast * 60000 }, at: at3,
+            title: `Cours ! Dernier moment · ${lines} à ${formatTime(bus.departure)}`,
+            body: `Il faut courir jusqu'à l'arrêt ${boardName} (≈ ${formatDuration(lv.run)}).`,
+            tag: `${base}-l3` });
+        }
+      }
     }
   }
   // Rappel si l'appli n'est pas rouverte : les alertes ne sont préparées que pour 7 jours. Chaque ouverture
@@ -324,6 +352,11 @@ function setupAlerts() {
   });
   $("alerts-before").addEventListener("change", (e) => {
     alerts.settings.before = Math.max(0, Math.min(30, parseInt(e.target.value, 10) || 0));
+    saveAlertSettings();
+    scheduleAlertSync();
+  });
+  $("set-alerts-urgent").addEventListener("change", (e) => {
+    alerts.settings.urgent = e.target.checked;
     saveAlertSettings();
     scheduleAlertSync();
   });

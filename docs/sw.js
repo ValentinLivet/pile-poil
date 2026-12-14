@@ -135,6 +135,19 @@ self.addEventListener("push", (event) => {
 // Toucher la notification : ouvre l'appli sur l'écran Trajet (ou la ramène au premier plan)
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  // « Je pars » : le serveur supprime les rappels pressants qui n'ont pas encore été envoyés
+  if (event.action === "left") {
+    event.waitUntil((async () => {
+      try {
+        const config = await (await caches.open(PUSH_CONFIG)).match("push-config");
+        const { api, id, token } = await config.json();
+        await fetch(`${api}/ack`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, token }),
+        });
+      } catch { /* hors ligne : les rappels partiront, sans gravité */ }
+    })());
+    return;
+  }
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {

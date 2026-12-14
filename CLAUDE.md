@@ -325,3 +325,13 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - À chaque version publiée : changer `APP_VERSION`, ajouter une section datée en haut de `CHANGELOG.md` (en français, une ligne
   par changement visible), commit, puis étiquette `git tag vX.Y.Z` + `git push origin vX.Y.Z`. Correctif = bug seul ;
   mineur = nouveauté ; entre deux versions, les petits commits ne changent que le build.
+
+## Alertes par niveaux (v0.10.0, 2026-12-14)
+- Lieu = { name, stop, walk (tranquille, marge comprise), run, fast } en minutes décimales (0 = non mesuré) ; saisie « m:ss » (parseDuration /
+  formatClock, 09-trip.js). walkLevels(place, extra) : course non mesurée = 65 % (RUN_RATIO), bon pas non mesuré = milieu ; leaveLevel(bus, now) =
+  1 tranquille, 2 bon pas, 3 course, 4 raté. Écran Trajet : classes .leave.lv1-3, barre .levels (levelsBar).
+- computeAlerts (09d-alerts.js) : N1 à (limite tranquille - avance) puis, si alerts.settings.urgent, N2 « Presse-toi » à la limite tranquille et N3
+  « Cours ! » à la limite bon pas ; étiquettes base, base-l2, base-l3 ; check.level 1-3, check.fast / check.run (ms). Serveur : liveText par niveau,
+  /ack (« Je pars » : -l2/-l3 des 90 min suivantes passent à sent = 2) et dédoublonnage à /sync (étiquette déjà envoyée dans les 12 h = ignorée).
+- sw.js : vibrations selon le niveau, requireInteraction pour -l2/-l3, bouton d'action « Je pars » -> POST /ack.
+- Non testé sur téléphone : vibrations, bouton « Je pars », ordre des 3 notifications. À mesurer : temps de course / bon pas de chaque lieu.

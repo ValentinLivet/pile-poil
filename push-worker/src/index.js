@@ -236,13 +236,24 @@ function delayWords(seconds) {
   return min > 0 ? `en retard de ${min} min` : `en avance de ${-min} min`;
 }
 
-// Texte de l'alerte avec le retard réel
+// Texte de l'alerte avec le retard réel. level : 1 = pars (tranquillement), 2 = presse-toi (d'un bon pas), 3 = cours.
+// fast / run (ms) : temps pour rejoindre l'arrêt d'un bon pas / en courant, pour annoncer les heures limites.
 function liveText(c, delay) {
   const dep = c.dep + delay * 1000;
   const leave = dep - c.walk;
+  const state = `bus ${c.line} ${delayWords(delay)} (suivi en direct)`;
+  if (c.level === 2) {
+    return { leave, title: `Presse-toi : pars maintenant · bus ${c.line} à ${hm(dep)}`,
+      body: `${state}. D'un bon pas jusqu'à l'arrêt ${c.stop}${c.run ? ` ; en courant, dernier moment à ${hm(dep - c.run)}` : ""}.` };
+  }
+  if (c.level === 3) {
+    return { leave, title: `Cours ! Dernier moment · bus ${c.line} à ${hm(dep)}`,
+      body: `${state}. Il faut courir jusqu'à l'arrêt ${c.stop}.` };
+  }
+  const levels = c.fast && c.run ? `\nTranquille avant ${hm(leave)} · bon pas ${hm(dep - c.fast)} · en courant ${hm(dep - c.run)}` : "";
   return {
     title: c.kind === "go" ? `Pars avant ${hm(leave)} · ${c.ev} à ${c.evStart}` : `Pars avant ${hm(leave)} pour rentrer`,
-    body: `bus ${c.line} ${delayWords(delay)} (suivi en direct) : passe à ${hm(dep)} à l'arrêt ${c.stop}`,
+    body: `${state} : passe à ${hm(dep)} à l'arrêt ${c.stop}${levels}`,
     leave,
   };
 }
@@ -462,21 +473,28 @@ async function handle(request, env, path) {
         const main = path(c, 40);
         if (!main || ![c.dep, c.walk, c.before].every(Number.isFinite)) return null;
         clean = { ...main, dep: c.dep, walk: c.walk, before: c.before, kind: c.kind === "back" ? "back" : "go",
-          ev: str(c.ev, 60), evStart: str(c.evStart, 5), line: str(c.line, 10), stop: str(c.stop, 60), xfer: xferJson(c.xfer) };
+          ev: str(c.ev, 60), evStart: str(c.evStart, 5), line: str(c.line, 10), stop: str(c.stop, 60), xfer: xferJson(c.xfer),
+          level: [1, 2, 3].includes(c.level) ? c.level : 1,
+          fast: Number.isFinite(c.fast) && c.fast > 0 ? c.fast : null, run: Number.isFinite(c.run) && c.run > 0 ? c.run : null };
       }
       const text = JSON.stringify(clean);
       return text.length <= 6000 ? text : null;
     };
+    // Une alerte déjà envoyée (ou annulée par « Je pars ») ne revient pas à la synchro suivante, même si l'appli
+    // la recalcule : on ignore celles dont l'étiquette a déjà servi dans les 12 dernières heures.
+    const used = new Set((await env.DB.prepare("SELECT tag FROM alerts WHERE sub_id = ? AND sent > 0 AND at > ?")
+      .bind(body.id, now - 12 * 3600000).all()).results.map((r) => r.tag));
+    const fresh = alerts.filter((a) => !used.has(clean(a.tag).slice(0, 60)));
     const statements = [
       env.DB.prepare(`INSERT INTO subs (id, token_hash, endpoint, updated) VALUES (?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET endpoint = excluded.endpoint, updated = excluded.updated`)
         .bind(body.id, await sha256(body.token), endpoint.href, now),
       env.DB.prepare("DELETE FROM alerts WHERE sub_id = ? AND sent = 0").bind(body.id),
-      ...alerts.map((a) => env.DB.prepare("INSERT INTO alerts (sub_id, at, title, body, tag, sent, check_json) VALUES (?, ?, ?, ?, ?, 0, ?)")
+      ...fresh.map((a) => env.DB.prepare("INSERT INTO alerts (sub_id, at, title, body, tag, sent, check_json) VALUES (?, ?, ?, ?, ?, 0, ?)")
         .bind(body.id, Math.round(a.at), clean(a.title), clean(a.body), clean(a.tag).slice(0, 60), checkJson(a.check))),
     ];
     await env.DB.batch(statements);
-    return [{ ok: true, alerts: alerts.length }, 200];
+    return [{ ok: true, alerts: fresh.length }, 200];
   }
 
   if (!sub) return [{ error: "unknown" }, 404];
@@ -500,6 +518,14 @@ async function handle(request, env, path) {
     await env.DB.prepare("INSERT INTO alerts (sub_id, at, title, body, tag, sent) VALUES (?, ?, ?, ?, 'test', 0)")
       .bind(body.id, now, "Pile Poil : les alertes marchent", "Tu seras prévenu ici quand il faudra partir.").run();
     await sendDue(env, body.id);
+    return [{ ok: true }, 200];
+  }
+
+  // Bouton « Je pars » : les rappels pressants (« -l2 », « -l3 ») des prochaines 90 minutes ne seront pas envoyés.
+  // Ils passent à « envoyé » (2) pour ne pas être recréés par une nouvelle synchro.
+  if (path === "/ack") {
+    await env.DB.prepare("UPDATE alerts SET sent = 2 WHERE sub_id = ? AND sent = 0 AND at < ? AND (tag LIKE '%-l2' OR tag LIKE '%-l3')")
+      .bind(body.id, now + 90 * 60000).run();
     return [{ ok: true }, 200];
   }
 

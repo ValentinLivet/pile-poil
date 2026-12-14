@@ -195,7 +195,18 @@ button { font: inherit; color: inherit; }
   display: inline-block; margin-top: 8px; background: var(--sand); color: var(--sand-ink);
   border-radius: 14px; padding: 4px 12px; font-size: 15px; font-weight: 700;
 }
-.leave.urgent .leave-chip { background: var(--danger-bg); color: var(--danger-ink); }
+.leave.lv2 .leave-chip { background: #F2A33A; color: #3B2300; }
+.leave.lv3 .leave-chip { background: var(--danger-bg); color: var(--danger-ink); animation: pulse-chip 1.2s ease-in-out infinite; }
+@keyframes pulse-chip { 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .leave.lv3 .leave-chip { animation: none; } }
+/* Heures limites selon l'allure : tranquille / bon pas / course (celle du moment est pleine) */
+.levels { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; font-size: 12.5px; }
+.lv-item { padding: 3px 9px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .35); opacity: .72; font-variant-numeric: tabular-nums; }
+.lv-item b { font-weight: 700; }
+.lv-item.on { opacity: 1; border-color: transparent; color: #1b1b1b; }
+.lv-item.lv1.on { background: #8FD8A5; }
+.lv-item.lv2.on { background: #F2A33A; }
+.lv-item.lv3.on { background: #F4A8A0; }
 .leave-bus {
   display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 15px; font-weight: 600;
 }
@@ -985,3 +996,9 @@ input.switch:checked { background: var(--brand); }
 .tuto-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 [data-theme="dark"] .tuto-chip.on { background: var(--sand); border-color: var(--sand); color: var(--brand); }
 .tuto-panel .tuto-links { margin-bottom: 4px; }
+
+/* Éditeur de trajet : temps plus rapides (facultatifs) */
+.place-levels { margin-top: 8px; font-size: 14px; }
+.place-levels summary { cursor: pointer; color: var(--muted); }
+.place-levels label { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.place-levels input, .place label input[type="text"] { width: 6.5em; }
