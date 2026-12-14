@@ -1,0 +1,17 @@
+{
+  "types": {
+    "hydrogene": "Hydrogène",
+    "double": "Double",
+    "simple": "Simple",
+    "jaune": "Jaune"
+  },
+  "buses": {
+    "35": "hydrogene",
+    "26": "hydrogene",
+    "17": "double",
+    "10": "simple",
+    "14": "simple",
+    "40": "simple",
+    "8": "simple"
+  }
+}

@@ -3,7 +3,7 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "pile-poil-v17";
+const CACHE = "pile-poil-v18";
 const PUSH_CONFIG = "pile-poil-push"; // adresse du serveur d'alertes + identifiant (écrit par js/09d-alerts.js)
 
 // Fichiers indispensables, téléchargés dès l'installation
@@ -19,6 +19,7 @@ const APP_SHELL = [
   "data/stops.json",
   "data/calendar.json",
   "data/meta.json",
+  "data/fleet.json",
   "data/map-light.json",
   "data/map-dark.json",
   // Bibliothèques de carte, hébergées avec l'appli (version dans le nom du dossier)

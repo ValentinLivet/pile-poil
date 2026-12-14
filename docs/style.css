@@ -1007,3 +1007,13 @@ input.switch:checked { background: var(--brand); }
 
 /* Compte à rebours et pastilles : jamais coupés en fin de ligne */
 .leave-chip, .sched-leave em, .trip-in { white-space: nowrap; }
+
+/* Type de bus (fiche du bus sur la carte) */
+.bus-type { margin: 4px 0 2px; font-size: 13px; }
+.bus-type-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.bus-type-btn { font: inherit; font-size: 12.5px; padding: 4px 9px; border-radius: 14px; border: 1px solid var(--line, #cbd3dc);
+  background: #fff; color: inherit; cursor: pointer; }
+.bus-type-btn.on { background: var(--navy, #2c4a66); color: #fff; border-color: transparent; }
+.bus-type-edit { display: inline-block; margin-left: 6px; }
+.bus-type-edit summary { display: inline; cursor: pointer; color: var(--muted); font-size: 12px; }
+.bus-type.unknown .bus-type-label { color: var(--muted); }

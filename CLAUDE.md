@@ -335,3 +335,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   /ack (« Je pars » : -l2/-l3 des 90 min suivantes passent à sent = 2) et dédoublonnage à /sync (étiquette déjà envoyée dans les 12 h = ignorée).
 - sw.js : vibrations selon le niveau, requireInteraction pour -l2/-l3, bouton d'action « Je pars » -> POST /ack.
 - Non testé sur téléphone : vibrations, bouton « Je pars », ordre des 3 notifications. À mesurer : temps de course / bon pas de chaque lieu.
+
+## Type de bus (v0.11.0, 2026-12-14)
+- L'API ne donne pas le modèle du bus : table numéro -> type dans docs/data/fleet.json (communes) + localStorage busTypes (choix de l'utilisateur), code dans docs/js/06b-fleet.js, ligne « Type » dans busPopup (06-buses.js).
+- Envoi anonyme POST /fleet {num, type} -> table D1 fleet_reports (une ligne par appareil et par bus, IP hachée). Pour fusionner dans fleet.json : wrangler d1 execute pile-poil-alertes --remote --command "SELECT num, type, COUNT(*) FROM fleet_reports GROUP BY num, type".
+- Pas d'icônes : propositions (silhouettes, pastilles, anneau) refusées par l'utilisateur.

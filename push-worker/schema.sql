@@ -34,3 +34,11 @@ CREATE TABLE IF NOT EXISTS hits (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS hits_ip ON hits (ip_hash, at);
+-- Types de bus signalés depuis l'appli (anonymes) : une réponse par appareil et par bus
+CREATE TABLE IF NOT EXISTS fleet_reports (
+  num TEXT NOT NULL,
+  type TEXT NOT NULL,
+  ip_hash TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (num, ip_hash)
+);

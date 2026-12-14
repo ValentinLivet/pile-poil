@@ -70,6 +70,8 @@ async function init() {
   setupOnboarding();
   setupBackup();
   setupAlerts();
+  setupFleet();
+  loadFleet();
   $("btn-open-plan").addEventListener("click", () => openPlanner());
 
   // Barre d'onglets + barre de recherche de la carte (ouvre l'onglet Arrêts)

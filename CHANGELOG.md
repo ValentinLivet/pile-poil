@@ -8,6 +8,14 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.11.0 — 2026-12-14 : type de bus
+
+- La fiche d'un bus sur la carte indique son type (Hydrogène, Double, Simple, Jaune), repéré à son numéro. Si le type est inconnu,
+  4 boutons permettent de le choisir en un geste ; « Corriger » change un type déjà indiqué.
+- Liste commune dans docs/data/fleet.json (7 bus au départ) + choix gardés sur le téléphone. Le choix est aussi envoyé au serveur,
+  de façon anonyme (numéro + type seulement), pour compléter la liste.
+- Pas d'icônes pour l'instant (propositions écartées).
+
 ## 0.10.1 — 2026-12-14
 
 - Temps de marche saisis dans deux cases « min » et « s » (plus de format m:ss).

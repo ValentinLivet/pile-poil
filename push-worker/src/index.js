@@ -21,7 +21,7 @@ const LATE = 15 * 60000;            // une alerte en retard de plus de 15 min n'
 const TEXT_MAX = 160;
 const BODY_MAX = 256 * 1024;        // taille maximale d'une requête (60 alertes avec leurs parcours ≈ 100 Ko)
 // Limites anti-abus par adresse IP et par heure (l'IP n'est gardée que sous forme d'empreinte salée)
-const RATE = { sync: 300, ics: 120, feedback: 10, test: 20 }; // larges : plusieurs amis peuvent partager une IP (wifi de l'école)
+const RATE = { sync: 300, ics: 120, feedback: 10, test: 20, fleet: 60 }; // larges : plusieurs amis peuvent partager une IP (wifi de l'école)
 const FEEDBACK_MAX_UNREAD = 500;    // au-delà, on refuse les nouveaux messages (protège la base)
 
 // Services de push connus : on refuse toute autre adresse (sinon le serveur pourrait servir
@@ -423,6 +423,19 @@ async function saveFeedback(request, env, body) {
   return [{ ok: true }, 200];
 }
 
+// Type d'un bus (numéro + type), envoyé anonymement depuis la fiche d'un bus. Une seule réponse par appareil
+// (empreinte salée de l'IP, jamais lisible) et par bus : un nouvel envoi remplace le précédent.
+const FLEET_TYPES = ["hydrogene", "double", "simple", "jaune"];
+async function saveFleet(request, env, body) {
+  const num = String(body.num || "");
+  if (!/^\d{1,4}$/.test(num) || !FLEET_TYPES.includes(body.type)) return [{ error: "bad-request" }, 400];
+  if (await rateLimited(request, env, "fleet")) return [{ error: "too-many" }, 429];
+  const ip = await sha256(`${request.headers.get("CF-Connecting-IP") || "?"}|fleet|${env.VAPID_PRIVATE}`);
+  await env.DB.prepare("INSERT INTO fleet_reports (num, type, ip_hash, at) VALUES (?, ?, ?, ?) ON CONFLICT (num, ip_hash) DO UPDATE SET type = excluded.type, at = excluded.at")
+    .bind(num, body.type, ip, Date.now()).run();
+  return [{ ok: true }, 200];
+}
+
 // ---------- API ----------
 
 async function handle(request, env, path) {
@@ -433,6 +446,7 @@ async function handle(request, env, path) {
     return proxyIcs(body);
   }
   if (path === "/feedback") return saveFeedback(request, env, body);
+  if (path === "/fleet") return saveFleet(request, env, body);
   let sub;
   try { sub = await authenticate(env, body); } catch (err) { return [{ error: err.message }, err.message === "forbidden" ? 403 : 400]; }
   const now = Date.now();

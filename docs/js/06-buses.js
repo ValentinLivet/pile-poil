@@ -422,6 +422,7 @@ function busPopup(vehicle) {
       ${vehicle.match ? `<span class="delay ${delayClass(vehicle.match.delay)}">${
         Math.round(vehicle.match.delay / 60) === 0 ? "À l'heure" : `${delayText(vehicle.match.delay)} par rapport à l'horaire`
       }</span><br>` : ""}
+      ${busTypeHtml(vehicle.vehicle)}
       <small>Bus n°${escapeHtml(vehicle.vehicle)} · position ${age}</small>
     </div>`;
 }
