@@ -3,7 +3,7 @@
 // (carte des lignes, arrêts et horaires théoriques ; pas le fond de carte ni le temps réel).
 
 // À augmenter quand on change la liste APP_SHELL ou la stratégie ci-dessous
-const CACHE = "pile-poil-v22";
+const CACHE = "pile-poil-v23";
 const PUSH_CONFIG = "pile-poil-push"; // adresse du serveur d'alertes + identifiant (écrit par js/09d-alerts.js)
 
 // Fichiers indispensables, téléchargés dès l'installation
@@ -42,7 +42,15 @@ self.addEventListener("install", (event) => {
   // (sinon on pouvait mettre en mémoire une ancienne version, ex. l'ancien nom dans le manifeste)
   event.waitUntil(caches.open(CACHE).then(async (cache) => {
     const files = [...new Set([...APP_SHELL, ...(await versionedFiles())])];
-    await cache.addAll(files.map((url) => new Request(url, { cache: "reload" })));
+    // Les bibliothèques (vendor/) ne changent jamais sous le même nom : on les reprend du cache précédent
+    // au lieu de les retélécharger (maplibre pèse lourd), ce qui accélère la mise à jour
+    await Promise.all(files.map(async (url) => {
+      const old = url.startsWith("vendor/") ? await caches.match(url) : null;
+      if (old) return cache.put(url, old);
+      const res = await fetch(new Request(url, { cache: "reload" }));
+      if (!res.ok) throw new Error(url + " : " + res.status);
+      return cache.put(url, res);
+    }));
   }));
   self.skipWaiting(); // la nouvelle version prend la main sans attendre
 });

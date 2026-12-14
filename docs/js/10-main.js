@@ -152,18 +152,30 @@ if ("serviceWorker" in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController) showUpdateBanner(); });
   navigator.serviceWorker.register("sw.js").then((registration) => {
+    // Dès que le navigateur commence à télécharger la nouvelle version, on le dit (avant, le bandeau n'arrivait
+    // qu'à la fin du téléchargement, parfois plusieurs secondes après l'ouverture)
+    registration.addEventListener("updatefound", () => { if (hadController) showUpdateBanner(false); });
+    if (registration.installing && hadController) showUpdateBanner(false);
     // Cherche une nouvelle version quand on revient sur l'appli (sinon le navigateur ne regarde que de temps en temps)
     document.addEventListener("visibilitychange", () => { if (!document.hidden) registration.update().catch(() => {}); });
   }).catch((err) => console.warn("Service worker :", err));
 }
 
-function showUpdateBanner() {
-  if ($("update-banner")) return;
+// ready = false : téléchargement en cours (pas encore de bouton) ; true : prête, on peut recharger
+function showUpdateBanner(ready = true) {
+  const existing = $("update-banner");
+  if (existing) {
+    if (ready) {
+      existing.querySelector("span").textContent = "Nouvelle version disponible";
+      $("update-reload").hidden = false;
+    }
+    return;
+  }
   const banner = document.createElement("div");
   banner.id = "update-banner";
   banner.setAttribute("role", "status");
-  banner.innerHTML = `<span>Nouvelle version disponible</span>
-    <button type="button" id="update-reload">Recharger</button>
+  banner.innerHTML = `<span>${ready ? "Nouvelle version disponible" : "Mise à jour en cours…"}</span>
+    <button type="button" id="update-reload"${ready ? "" : " hidden"}>Recharger</button>
     <button type="button" id="update-later" aria-label="Plus tard">×</button>`;
   document.body.appendChild(banner);
   $("update-reload").addEventListener("click", () => location.reload());

@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.13.1 — 2026-12-14 : bandeau de mise à jour plus rapide
+
+- Le bandeau apparaît dès que le téléchargement de la nouvelle version commence (« Mise à jour en cours… »), puis passe à « Nouvelle version disponible » avec le bouton Recharger.
+- Les bibliothèques de carte (vendor/) sont reprises du cache au lieu d'être retéléchargées : la mise à jour est plus courte.
+
 ## 0.13.0 — 2026-12-14 : marge par horaire et heures calmes
 
 - Chaque horaire peut avoir sa propre marge « Arriver en avance de … min » (vide = réglage général). Elle sert au choix du bus
