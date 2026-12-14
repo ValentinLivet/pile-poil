@@ -1016,4 +1016,8 @@ input.switch:checked { background: var(--brand); }
 .bus-type-btn.on { background: var(--navy, #2c4a66); color: #fff; border-color: transparent; }
 .bus-type-edit { display: inline-block; margin-left: 6px; }
 .bus-type-edit summary { display: inline; cursor: pointer; color: var(--muted); font-size: 12px; }
+.bus-type.unknown .bus-type-edit { margin-left: 0; }
+.bus-type.unknown .bus-type-edit summary { color: #1f5fa8; text-decoration: underline; font-size: 13px; }
 .bus-type.unknown .bus-type-label { color: var(--muted); }
+.bus-type.unknown { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.bus-type.unknown .bus-type-edit { display: block; }

@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.11.1 — 2026-12-14
+
+- Types renommés : « Standard » (avant « Simple ») et « Articulé » (avant « Double »). Les choix déjà faits restent valables.
+- Type inconnu : « Type : définir » ; un toucher déroule les choix, pour prendre moins de place sur la fiche.
+
 ## 0.11.0 — 2026-12-14 : type de bus
 
 - La fiche d'un bus sur la carte indique son type (Hydrogène, Double, Simple, Jaune), repéré à son numéro. Si le type est inconnu,

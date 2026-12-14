@@ -1,8 +1,8 @@
 {
   "types": {
     "hydrogene": "Hydrogène",
-    "double": "Double",
-    "simple": "Simple",
+    "double": "Articulé",
+    "simple": "Standard",
     "jaune": "Jaune"
   },
   "buses": {

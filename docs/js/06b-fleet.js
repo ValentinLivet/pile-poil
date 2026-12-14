@@ -1,9 +1,9 @@
-// Type de chaque bus (Hydrogène, Double, Simple, Jaune), repéré à son numéro.
+// Type de chaque bus (Hydrogène, Articulé, Standard, Jaune), repéré à son numéro.
 // L'API Optymo ne donne pas le modèle : la liste vient de docs/data/fleet.json (commune à tous) et de ce que
 // tu choisis dans la fiche d'un bus (gardé sur ton téléphone). Ton choix est aussi envoyé, sans aucun nom ni
 // identifiant, pour compléter la liste commune.
 
-const FLEET_TYPES = { hydrogene: "Hydrogène", double: "Double", simple: "Simple", jaune: "Jaune" };
+const FLEET_TYPES = { hydrogene: "Hydrogène", double: "Articulé", simple: "Standard", jaune: "Jaune" };
 let fleetShared = {}; // numéro -> type, liste commune (fleet.json)
 
 function loadFleetMine() {
@@ -35,8 +35,8 @@ function busTypeHtml(number) {
   return type
     ? `<div class="bus-type"><span class="bus-type-label">Type : <b>${FLEET_TYPES[type]}</b></span>
         <details class="bus-type-edit"><summary>Corriger</summary><div class="bus-type-btns">${buttons}</div></details></div>`
-    : `<div class="bus-type unknown"><span class="bus-type-label">Type inconnu : lequel est-ce ?</span>
-        <div class="bus-type-btns">${buttons}</div></div>`;
+    : `<div class="bus-type unknown"><span class="bus-type-label">Type :</span>
+        <details class="bus-type-edit"><summary>définir</summary><div class="bus-type-btns">${buttons}</div></details></div>`;
 }
 
 // Clic sur un type dans une fiche : on le garde, on l'envoie, on rafraîchit la fiche
