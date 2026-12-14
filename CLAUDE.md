@@ -317,3 +317,11 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   recalculait le retour avec « maintenant » comme heure de départ, donc le prochain bus venu, alerte envoyée dans la minute.
   Correctif (computeAlerts, 09d-alerts.js) : pour un cours fini, on ne garde l'alerte que si son heure prévue (calculée comme à
   la fin du cours) n'est pas encore passée.
+
+## Versions (depuis le 2026-12-14)
+- Version : `APP_VERSION` dans `docs/js/01-base.js` (MAJEUR.MINEUR.CORRECTIF, départ 0.9.0 ; 1.0.0 = l'utilisateur juge l'appli
+  prête, pas avant). Build : numéro `?v=` de `docs/index.html` (monte à chaque mise en ligne). Réglages affiche « 0.9.0 (build 91) »,
+  le signalement de problème aussi.
+- À chaque version publiée : changer `APP_VERSION`, ajouter une section datée en haut de `CHANGELOG.md` (en français, une ligne
+  par changement visible), commit, puis étiquette `git tag vX.Y.Z` + `git push origin vX.Y.Z`. Correctif = bug seul ;
+  mineur = nouveauté ; entre deux versions, les petits commits ne changent que le build.

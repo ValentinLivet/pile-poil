@@ -53,9 +53,8 @@ async function init() {
       ? "⚠ Les horaires de l'appli sont périmés : les heures théoriques peuvent être fausses."
       : `⚠ Les horaires de l'appli expirent le ${ymd(meta.end)}. Une mise à jour sera proposée dès qu'Optymo publiera les nouveaux.`;
   }
-  // Version de l'appli (numéro ?v= des fichiers) : affichée dans les Réglages, utile pour signaler un problème
-  const version = (document.querySelector('script[src*="10-main.js"]')?.getAttribute("src") || "").split("v=")[1] || "?";
-  $("app-version").textContent = version;
+  // Version de l'appli : affichée dans les Réglages, utile pour signaler un problème
+  $("app-version").textContent = appVersionText();
   setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
   if (!document.hidden) startRealtime();
   setupCredits();

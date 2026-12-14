@@ -338,8 +338,7 @@ function openFeedback() {
 async function sendFeedback() {
   const message = $("feedback-text").value.trim();
   if (message.length < 5) { $("feedback-error").textContent = "Écris quelques mots sur le problème ou ton idée."; return; }
-  const version = (document.querySelector('script[src*="10-main.js"]')?.getAttribute("src") || "").split("v=")[1] || "?";
-  const info = `v${version} · ${platform()}${isInstalled() ? " installée" : ""} · ${window.innerWidth}×${window.innerHeight} · `
+  const info = `v${appVersionText()} · ${platform()}${isInstalled() ? " installée" : ""} · ${window.innerWidth}×${window.innerHeight} · `
     + `${navigator.userAgent}`.slice(0, 300);
   const button = $("btn-send-feedback");
   button.disabled = true;
