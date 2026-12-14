@@ -340,3 +340,7 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - L'API ne donne pas le modèle du bus : table numéro -> type dans docs/data/fleet.json (communes) + localStorage busTypes (choix de l'utilisateur), code dans docs/js/06b-fleet.js, ligne « Type » dans busPopup (06-buses.js).
 - Envoi anonyme POST /fleet {num, type} -> table D1 fleet_reports (une ligne par appareil et par bus, IP hachée). Pour fusionner dans fleet.json : wrangler d1 execute pile-poil-alertes --remote --command "SELECT num, type, COUNT(*) FROM fleet_reports GROUP BY num, type".
 - Pas d'icônes : propositions (silhouettes, pastilles, anneau) refusées par l'utilisateur.
+
+## Marge par horaire et heures calmes (v0.13.0, 2026-12-14)
+- early (minutes, null = réglage général) sur chaque horaire manuel ; earlyFor(event) dans 09c-schedule.js, utilisée par busForMove et l'alerte « aucun bus ».
+- alertSettings.quiet / quietFrom / quietTo : computeAlerts filtre par inQuietHours(at) (09d-alerts.js). Alertes supprimées, pas décalées ; le serveur n'est pas concerné (retards repoussés non filtrés : cas rare).

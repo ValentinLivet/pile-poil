@@ -8,6 +8,13 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.13.0 — 2026-12-14 : marge par horaire et heures calmes
+
+- Chaque horaire peut avoir sa propre marge « Arriver en avance de … min » (vide = réglage général). Elle sert au choix du bus
+  et à l'alerte « Aucun bus ne t'amène à l'heure ». Les horaires importés (.ics) gardent le réglage général.
+- Heures calmes (Mon emploi du temps › Alertes) : aucune alerte dont l'heure tombe dans la plage (par défaut 22:00 – 07:00, passe minuit).
+  Les alertes de la plage sont supprimées, pas décalées.
+
 ## 0.12.0 — 2026-12-14 : bandeau de mise à jour
 
 - Quand une nouvelle version est installée pendant que l'appli est ouverte, un bandeau « Nouvelle version disponible » propose de recharger.

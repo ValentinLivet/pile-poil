@@ -50,6 +50,11 @@ function shortDate(date) {
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+// Minutes d'avance voulues à l'arrivée pour cet horaire : la sienne si elle est réglée, sinon le réglage général
+function earlyFor(event) {
+  return event && Number.isFinite(event.early) ? event.early : schedule.early;
+}
+
 function loadSchedule() {
   const list = readStorage("schedule", []);
   if (!Array.isArray(list)) return [];
@@ -62,6 +67,7 @@ function loadSchedule() {
       anchor: /^\d{4}-\d{2}-\d{2}$/.test(e.anchor) ? e.anchor : dateKey(mondayOf(new Date())),
       until: /^\d{4}-\d{2}-\d{2}$/.test(e.until) ? e.until : "",
       color: SCHEDULE_COLORS.includes(e.color) ? e.color : SCHEDULE_COLORS[0],
+      early: Number.isFinite(e.early) && e.early >= 0 ? Math.min(60, Math.round(e.early)) : null, // null = réglage général
     }))
     .slice(0, 80);
 }
@@ -156,7 +162,7 @@ async function busForMove(move, now) {
   if (!p) return null;
   if (move.type === "go") {
     // Dernier bus qui arrive assez tôt : arrivée à l'arrêt + marche jusqu'au lieu + avance voulue <= début
-    const deadline = move.time.getTime() - (schedule.early + p.here.walk) * 60000;
+    const deadline = move.time.getTime() - (earlyFor(move.event) + p.here.walk) * 60000;
     const ref = new Date(Math.max(now.getTime(), move.time.getTime() - 3 * 3600000));
     const fits = (t) => t.arrival.getTime() <= deadline && t.departure.getTime() - p.other.walk * 60000 >= now.getTime() - 60000;
     let ok = (await findTrips(p.other.stop, p.here.stop, ref)).filter(fits);
@@ -422,6 +428,7 @@ function openScheduleEditor(event = null, presetDay = null) {
   $("sched-start").value = e.start;
   $("sched-end").value = e.end;
   $("sched-every").value = String(e.every);
+  $("sched-early").value = Number.isFinite(e.early) ? e.early : "";
   $("sched-until").value = e.until || "";
   renderColorChips(e.color);
   updateRepeatFields();
@@ -446,6 +453,7 @@ function readScheduleEditor() {
     title: $("sched-title").value.trim().slice(0, 40), tripId, side, days, start, end,
     every: Number($("sched-every").value) || 1, anchor: $("sched-anchor").value || dateKey(mondayOf(new Date())),
     until: $("sched-until").value || "",
+    early: $("sched-early").value.trim() === "" ? null : Math.max(0, Math.min(60, parseInt($("sched-early").value, 10) || 0)),
     color: document.querySelector("#sched-colors button.on")?.dataset.color || SCHEDULE_COLORS[0],
   };
 }

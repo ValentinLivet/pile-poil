@@ -25,6 +25,9 @@ function loadAlertSettings() {
     before: Number.isFinite(s.before) ? Math.max(0, Math.min(30, Math.round(s.before))) : 5,
     back: s.back !== false,
     urgent: s.urgent !== false, // 2e et 3e notification (« Presse-toi », « Cours ! ») si on n'est pas parti
+    quiet: s.quiet === true,    // heures calmes : aucune alerte entre quietFrom et quietTo
+    quietFrom: /^([01]\d|2[0-3]):[0-5]\d$/.test(s.quietFrom) ? s.quietFrom : "22:00",
+    quietTo: /^([01]\d|2[0-3]):[0-5]\d$/.test(s.quietTo) ? s.quietTo : "07:00",
   };
 }
 
@@ -151,7 +154,7 @@ async function computeAlerts(now) {
       try { bus = await busForMove(move, now); } catch { /* horaires indisponibles */ }
       // Aucun bus n'arrive à temps : on prévient une fois, 1 h avant la limite, pour prévoir autre chose
       if (bus && bus.none && move.type === "go") {
-        const at = move.time.getTime() - (60 + schedule.early) * 60000;
+        const at = move.time.getTime() - (60 + earlyFor(move.event)) * 60000;
         if (at > now.getTime()) {
           list.push({ at: Math.floor(at / 60000) * 60000,
             title: `Aucun bus ne t'amène à l'heure · ${move.event.title} à ${move.event.start}`,
@@ -241,7 +244,16 @@ async function computeAlerts(now) {
       title: "Pile Poil : ouvre l'appli une seconde",
       body: "Pour préparer tes alertes de départ de la semaine prochaine." });
   }
-  return list.sort((a, b) => a.at - b.at);
+  return list.filter((a) => !inQuietHours(a.at)).sort((a, b) => a.at - b.at);
+}
+
+// Heures calmes : l'alerte dont l'heure tombe dans la plage (qui peut passer minuit, ex. 22:00 -> 07:00) n'est pas envoyée
+function inQuietHours(timestamp) {
+  const { quiet, quietFrom, quietTo } = alerts.settings;
+  if (!quiet || quietFrom === quietTo) return false;
+  const date = new Date(timestamp);
+  const hhmm = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return quietFrom < quietTo ? hhmm >= quietFrom && hhmm < quietTo : hhmm >= quietFrom || hhmm < quietTo;
 }
 
 // ---------- Arrêt automatique des rappels pressants ----------
@@ -361,7 +373,11 @@ function renderAlertSettings() {
   $("alerts-before").value = alerts.settings.before;
   $("set-alerts-back").checked = alerts.settings.back;
   $("set-alerts-urgent").checked = alerts.settings.urgent;
-  for (const id of ["row-alert-before", "row-alert-back", "row-alert-urgent", "row-alert-test"]) $(id).hidden = !alerts.settings.on;
+  $("set-alerts-quiet").checked = alerts.settings.quiet;
+  $("alerts-quiet-from").value = alerts.settings.quietFrom;
+  $("alerts-quiet-to").value = alerts.settings.quietTo;
+  $("row-alert-quiet-times").hidden = !alerts.settings.on || !alerts.settings.quiet;
+  for (const id of ["row-alert-before", "row-alert-back", "row-alert-urgent", "row-alert-quiet", "row-alert-test"]) $(id).hidden = !alerts.settings.on;
   setAlertsStatus(describeSync());
 }
 
@@ -378,6 +394,20 @@ function setupAlerts() {
     saveAlertSettings();
     scheduleAlertSync();
   });
+  $("set-alerts-quiet").addEventListener("change", (e) => {
+    alerts.settings.quiet = e.target.checked;
+    $("row-alert-quiet-times").hidden = !alerts.settings.quiet;
+    saveAlertSettings();
+    scheduleAlertSync();
+  });
+  for (const [id, key] of [["alerts-quiet-from", "quietFrom"], ["alerts-quiet-to", "quietTo"]]) {
+    $(id).addEventListener("change", (e) => {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(e.target.value)) { e.target.value = alerts.settings[key]; return; }
+      alerts.settings[key] = e.target.value;
+      saveAlertSettings();
+      scheduleAlertSync();
+    });
+  }
   $("set-alerts-urgent").addEventListener("change", (e) => {
     alerts.settings.urgent = e.target.checked;
     saveAlertSettings();
