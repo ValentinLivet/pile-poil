@@ -1021,3 +1021,12 @@ input.switch:checked { background: var(--brand); }
 .bus-type.unknown .bus-type-label { color: var(--muted); }
 .bus-type.unknown { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .bus-type.unknown .bus-type-edit { display: block; }
+
+/* Bandeau « nouvelle version disponible » */
+#update-banner { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 2000;
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 14px;
+  background: var(--brand); color: var(--brand-ink); box-shadow: 0 4px 16px rgba(0,0,0,.25); font-size: 14px; }
+#update-banner span { flex: 1; }
+#update-banner button { font: inherit; border: 0; border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+#update-banner #update-reload { background: var(--sand); color: var(--sand-ink); font-weight: 600; }
+#update-banner #update-later { background: transparent; color: inherit; font-size: 20px; line-height: 1; padding: 4px 8px; }

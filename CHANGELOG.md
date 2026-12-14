@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.12.0 — 2026-12-14 : bandeau de mise à jour
+
+- Quand une nouvelle version est installée pendant que l'appli est ouverte, un bandeau « Nouvelle version disponible » propose de recharger.
+- L'appli cherche aussi une nouvelle version à chaque retour sur l'écran.
+
 ## 0.11.1 — 2026-12-14
 
 - Types renommés : « Standard » (avant « Simple ») et « Articulé » (avant « Double »). Les choix déjà faits restent valables.

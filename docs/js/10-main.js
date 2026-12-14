@@ -147,7 +147,27 @@ async function init() {
 
 // Enregistre le service worker (sw.js) : permet l'installation et le mode hors ligne
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Service worker :", err));
+  // Une page déjà pilotée par un service worker qui change de pilote = une nouvelle version vient d'être installée :
+  // on le dit (la page ouverte tourne encore avec les anciens fichiers jusqu'au rechargement)
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController) showUpdateBanner(); });
+  navigator.serviceWorker.register("sw.js").then((registration) => {
+    // Cherche une nouvelle version quand on revient sur l'appli (sinon le navigateur ne regarde que de temps en temps)
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) registration.update().catch(() => {}); });
+  }).catch((err) => console.warn("Service worker :", err));
+}
+
+function showUpdateBanner() {
+  if ($("update-banner")) return;
+  const banner = document.createElement("div");
+  banner.id = "update-banner";
+  banner.setAttribute("role", "status");
+  banner.innerHTML = `<span>Nouvelle version disponible</span>
+    <button type="button" id="update-reload">Recharger</button>
+    <button type="button" id="update-later" aria-label="Plus tard">×</button>`;
+  document.body.appendChild(banner);
+  $("update-reload").addEventListener("click", () => location.reload());
+  $("update-later").addEventListener("click", () => banner.remove());
 }
 
 // Installation de l'appli (bouton des Réglages, tuto, Bien démarrer) : voir 09f-onboarding.js
