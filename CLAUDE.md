@@ -148,6 +148,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   sur fond ardoise #2E4A62, aiguilles blanche et sable, repères 12/3/6 h). Géométrie de référence dans
   scripts/make_icons.py, qui génère icon-192/512 (coins arrondis), icon-maskable-512, apple-touch-icon et logo.svg
   (favicon + encart en haut de l'onglet Réglages). Dépôt renommé pile-poil le 2026-12-13 (avant : bus-belfort).
+  Ancienne adresse : dépôt public ValentinLivet/bus-belfort (créé le 2026-12-15, pas dans ce dossier) = page de relais « L'appli a déménagé »
+  + sw.js qui remplace l'ancien service worker des appli installées (vide les caches, recharge). Non testé sur un vrai téléphone.
 - Barre d'onglets en bas : Trajet, Carte, Arrêts, Favoris, Réglages. L'appli s'ouvre sur la carte, centrée sur l'utilisateur.
 - Thème : réglage localStorage "theme" = auto | light | dark (light par défaut), appliqué par l'attribut data-theme de <html>
   (petit script dans le <head> pour éviter un flash, puis applyTheme() dans js/05-ui.js qui change aussi le style de carte).
