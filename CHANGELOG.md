@@ -8,6 +8,10 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.15.0 — 2026-12-15 : liste des bus
+
+- Nouvel écran Réglages › « Les bus » : tous les bus connus (liste commune, tes choix, bus croisés sur la carte), le total par type, ce qui manque, un filtre « à définir », et la possibilité de définir le type d'un appui. Retour demandé via « Signaler un problème ».
+
 ## 0.14.0 — 2026-12-15 : prévenu dès qu'un retour arrive
 
 - Mode propriétaire caché : 7 appuis sur « Version de l'appli » (Réglages), on tape le code, et ce téléphone reçoit une notification à chaque « Signaler un problème » (nécessite les alertes activées).

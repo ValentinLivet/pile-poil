@@ -253,6 +253,9 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   tout de suite à ce téléphone. Lecture par la tâche cloud : GET /admin/feedback (en-tête Authorization: Bearer <FEEDBACK_TOKEN>,
   fichier local push-worker/.feedback-token, gitignoré), POST /admin/feedback {ids:[…]} pour marquer lus. Ne jamais afficher ces secrets.
 
+- Liste des bus (0.15.0) : Réglages › « Les bus » (#view-fleet, renderFleet dans 06b-fleet.js). Bus connus = fleet.json + choix locaux (busTypes)
+  + numéros croisés en direct (localStorage busSeen, alimenté par noteSeenBuses dans refreshRealtime).
+
 ## Révision complète (2026-12-13)
 - Trajets directs vers un terminus (ou arrêt « descente seulement ») : findTrips lit l'arrivée dans data/trips/<ligne>.json
   quand l'arrêt B n'a pas de départ pour ce bus (avant : seulement des correspondances proposées).

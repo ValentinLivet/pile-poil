@@ -1034,3 +1034,13 @@ input.switch:checked { background: var(--brand); }
 .sched-early-field { display: inline-flex; align-items: center; gap: 6px; }
 .sched-early-field input { width: 5.5em; }
 #row-alert-quiet-times input { width: auto; }
+
+/* Liste des bus */
+.fleet-total { margin: 0 0 8px; }
+.fleet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fleet-chip { font-size: 13px; padding: 3px 10px; border-radius: 14px; background: var(--sand, #f0e6d2); color: var(--sand-ink, #3a2f1c); }
+.fleet-filter { display: flex; align-items: center; gap: 8px; margin: 10px 2px; font-size: 14px; }
+.fleet-row { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, #e3e8ee); }
+.fleet-row:last-child { border-bottom: 0; }
+.fleet-num { font-weight: 700; min-width: 54px; }
+.fleet-row .bus-type { margin: 0; }

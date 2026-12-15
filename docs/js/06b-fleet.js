@@ -44,8 +44,49 @@ function busTypeHtml(number) {
         <details class="bus-type-edit"><summary>définir</summary><div class="bus-type-btns">${buttons}</div></details></div>`;
 }
 
+// ---------- Liste des bus (Réglages › Les bus) ----------
+// Numéros de bus croisés sur la carte, gardés sur ce téléphone : la liste grandit avec l'usage
+function loadSeen() {
+  try { return JSON.parse(localStorage.getItem("busSeen") || "[]") || []; } catch { return []; }
+}
+
+function noteSeenBuses(vehicles) {
+  const seen = new Set(loadSeen());
+  const before = seen.size;
+  for (const v of vehicles || []) if (/^\d{1,4}$/.test(String(v.vehicle || ""))) seen.add(String(v.vehicle));
+  if (seen.size !== before) localStorage.setItem("busSeen", JSON.stringify([...seen]));
+}
+
+// Tous les bus connus : liste commune, choix de ce téléphone, bus déjà croisés
+function knownBuses() {
+  const all = new Set([...Object.keys(fleetShared), ...Object.keys(loadFleetMine()), ...loadSeen()]);
+  return [...all].filter((n) => /^\d{1,4}$/.test(n)).sort((a, b) => Number(a) - Number(b));
+}
+
+function renderFleet() {
+  const buses = knownBuses();
+  const typed = buses.filter((n) => busType(n));
+  const missing = buses.length - typed.length;
+  const counts = {};
+  for (const n of typed) counts[busType(n)] = (counts[busType(n)] || 0) + 1;
+  const chips = Object.keys(FLEET_TYPES).filter((id) => counts[id])
+    .map((id) => `<span class="fleet-chip">${FLEET_TYPES[id]} <b>${counts[id]}</b></span>`).join("");
+  $("fleet-summary").innerHTML = buses.length
+    ? `<p class="fleet-total"><b>${buses.length}</b> bus connus · <b>${typed.length}</b> renseignés${missing ? ` · <b>${missing}</b> à définir` : " · rien ne manque"}</p>
+       <div class="fleet-chips">${chips || "<span class='muted'>Aucun type renseigné pour l'instant</span>"}</div>`
+    : "<p class='muted'>Aucun bus connu pour l'instant : ouvre la carte, la liste se remplira.</p>";
+  const onlyMissing = $("fleet-only-missing").checked;
+  const shown = onlyMissing ? buses.filter((n) => !busType(n)) : buses;
+  $("fleet-list").innerHTML = shown.length
+    ? shown.map((n) => `<div class="fleet-row"><span class="fleet-num">N° ${n}</span>${busTypeHtml(n)}</div>`).join("")
+    : "<p class='muted'>Rien à afficher.</p>";
+}
+
 // Clic sur un type dans une fiche : on le garde, on l'envoie, on rafraîchit la fiche
 function setupFleet() {
+  $("btn-fleet").addEventListener("click", () => showView("fleet"));
+  $("btn-fleet-back").addEventListener("click", () => showView("settings"));
+  $("fleet-only-missing").addEventListener("change", renderFleet);
   document.addEventListener("click", (event) => {
     const button = event.target.closest(".bus-type-btn");
     if (!button) return;
@@ -59,5 +100,6 @@ function setupFleet() {
     }).catch(() => {});
     const box = button.closest(".bus-type");
     if (box) box.outerHTML = busTypeHtml(number);
+    if (state.view === "fleet") renderFleet(); // la liste et les totaux se mettent à jour
   });
 }

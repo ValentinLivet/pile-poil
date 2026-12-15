@@ -10,7 +10,7 @@
        'unsafe-inline' pour les styles seulement : Leaflet et MapLibre placent les éléments avec des styles en ligne. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://www.optymo.fr https://gbfs.partners.fifteen.eu https://data.optymo.fr https://tiles.openfreemap.org https://api-adresse.data.gouv.fr https://routing.openstreetmap.de https://photon.komoot.io https://pile-poil-alertes.pile-poil-collecteur.workers.dev; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <!-- Pose le thème clair/sombre avant le premier affichage (évite un flash) -->
-  <script src="js/00-theme.js?v=101"></script>
+  <script src="js/00-theme.js?v=102"></script>
   <title>Pile Poil · bus de Belfort en temps réel</title>
   <meta name="description" content="Les bus Optymo de Belfort en temps réel : carte, horaires, trajets avec l'heure pour partir pile à l'heure, et alertes de départ. Gratuit, sans compte.">
   <!-- Aperçu quand on partage le lien (messageries, réseaux) -->
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css"
         integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="">
   <!-- "?v=N" : à augmenter à chaque mise à jour pour que le téléphone ne garde pas une vieille version en cache -->
-  <link rel="stylesheet" href="style.css?v=62">
+  <link rel="stylesheet" href="style.css?v=63">
 </head>
 <body>
   <!-- Écran d'ouverture : animation CSS seule (il disparaît même si le JavaScript échoue) -->
@@ -380,6 +380,23 @@
     </div>
   </section>
 
+  <!-- ===== Liste des bus et de leur type (ouverte depuis les Réglages) ===== -->
+  <section id="view-fleet" class="view" hidden>
+    <div class="hero compact">
+      <div class="hero-top">
+        <button id="btn-fleet-back" class="hero-btn round" aria-label="Retour"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
+        <h2 class="hero-title plan-title">Les bus</h2>
+      </div>
+    </div>
+    <div class="view-body">
+      <div id="fleet-summary" class="card"></div>
+      <label class="fleet-filter"><input type="checkbox" id="fleet-only-missing"> Seulement ceux dont le type est à définir</label>
+      <div id="fleet-list" class="card"></div>
+      <p class="hint">La liste se remplit au fil des bus croisés sur la carte (touche un bus pour voir sa fiche) et de ceux
+        déjà connus. Définis le type ici d'un appui : il est envoyé anonymement (numéro + type) pour compléter la liste commune.</p>
+    </div>
+  </section>
+
   <!-- ===== Aide (ouverte depuis les Réglages) ===== -->
   <section id="view-help" class="view" hidden>
     <div class="hero compact">
@@ -670,6 +687,9 @@
       <button id="btn-share-app" class="share-app"><svg class="ico"><use href="#i-share"/></svg>
         <span>Partager l'application<small>Envoie le lien à tes amis : elle s'installe depuis le navigateur</small></span></button>
       <div class="card settings-list help-links">
+        <button id="btn-fleet" class="settings-row link-row"><svg class="ico"><use href="#i-bus"/></svg>
+          <span>Les bus<small>Liste de tous les bus et de leur type (récent, ancien, hydrogène…)</small></span>
+          <svg class="ico"><use href="#i-chevron-right"/></svg></button>
         <button id="btn-help" class="settings-row link-row"><svg class="ico"><use href="#i-help"/></svg>
           <span>Aide et tutoriel<small>Installer l'appli, trajets, emploi du temps, alertes…</small></span>
           <svg class="ico"><use href="#i-chevron-right"/></svg></button>
@@ -776,22 +796,22 @@
   <script src="vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin=""></script>
   <!-- Code de l'appli, découpé par thème (même numéro de version pour tous les fichiers) -->
-  <script src="js/01-base.js?v=101"></script>
-  <script src="js/02-lines-stops.js?v=101"></script>
-  <script src="js/03-stop-sheet.js?v=101"></script>
-  <script src="js/04-traffic.js?v=101"></script>
-  <script src="js/05-ui.js?v=101"></script>
-  <script src="js/06-buses.js?v=101"></script>
-  <script src="js/06b-fleet.js?v=101"></script>
-  <script src="js/07-sharing.js?v=101"></script>
-  <script src="js/08-predictions.js?v=101"></script>
-  <script src="js/09-trip.js?v=101"></script>
-  <script src="js/09b-planner.js?v=101"></script>
-  <script src="js/09c-schedule.js?v=101"></script>
-  <script src="js/09d-alerts.js?v=101"></script>
-  <script src="js/09e-ics.js?v=101"></script>
-  <script src="js/09f-onboarding.js?v=101"></script>
-  <script src="js/09g-backup.js?v=101"></script>
-  <script src="js/10-main.js?v=101"></script>
+  <script src="js/01-base.js?v=102"></script>
+  <script src="js/02-lines-stops.js?v=102"></script>
+  <script src="js/03-stop-sheet.js?v=102"></script>
+  <script src="js/04-traffic.js?v=102"></script>
+  <script src="js/05-ui.js?v=102"></script>
+  <script src="js/06-buses.js?v=102"></script>
+  <script src="js/06b-fleet.js?v=102"></script>
+  <script src="js/07-sharing.js?v=102"></script>
+  <script src="js/08-predictions.js?v=102"></script>
+  <script src="js/09-trip.js?v=102"></script>
+  <script src="js/09b-planner.js?v=102"></script>
+  <script src="js/09c-schedule.js?v=102"></script>
+  <script src="js/09d-alerts.js?v=102"></script>
+  <script src="js/09e-ics.js?v=102"></script>
+  <script src="js/09f-onboarding.js?v=102"></script>
+  <script src="js/09g-backup.js?v=102"></script>
+  <script src="js/10-main.js?v=102"></script>
 </body>
 </html>

@@ -511,6 +511,7 @@ async function refreshRealtime() {
   try {
     lastVehicles = await fetchRealtime();
     lastRealtimeOk = Date.now();
+    noteSeenBuses(lastVehicles); // alimente la liste des bus (06b-fleet.js)
     setStatus(`Temps réel · ${lastVehicles.length} bus · ${formatTime(new Date())}`);
     // Horaires détaillés des lignes affichées (gardés en cache ensuite) : permet de reconnaître
     // la course de chaque bus dès l'ouverture (retard, sens, vitesse prévue)
