@@ -55,6 +55,7 @@ async function init() {
   }
   // Version de l'appli : affichée dans les Réglages, utile pour signaler un problème
   $("app-version").textContent = appVersionText();
+  setupOwnerMode(); // réglage caché (7 appuis sur la version) : voir 09d-alerts.js
   setStatus("Recherche des bus…"); // l'API Optymo peut mettre plusieurs secondes à répondre
   if (!document.hidden) startRealtime();
   setupCredits();

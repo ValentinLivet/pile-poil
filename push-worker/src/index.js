@@ -12,7 +12,9 @@
 // du téléphone, et les alertes (heure, titre, texte). Aucun nom, aucune position.
 //
 // Variables : VAPID_PUBLIC (clé publique, pas secrète), VAPID_SUBJECT, ALLOWED_ORIGINS (wrangler.toml)
-// Secret    : VAPID_PRIVATE (wrangler secret put VAPID_PRIVATE) — jamais dans Git.
+// Secrets    : VAPID_PRIVATE (wrangler secret put VAPID_PRIVATE) — jamais dans Git ;
+//              OWNER_CODE (code tapé une fois dans l'appli pour recevoir une notification à chaque retour) ;
+//              FEEDBACK_TOKEN (jeton de la tâche cloud qui lit les retours et prépare les corrections).
 
 const MAX_ALERTS = 60;              // par téléphone
 const TRANSFER_NOTICE = 4 * 60000;  // alerte de correspondance : 4 min avant l'arrivée à l'arrêt de changement
@@ -21,7 +23,7 @@ const LATE = 15 * 60000;            // une alerte en retard de plus de 15 min n'
 const TEXT_MAX = 160;
 const BODY_MAX = 256 * 1024;        // taille maximale d'une requête (60 alertes avec leurs parcours ≈ 100 Ko)
 // Limites anti-abus par adresse IP et par heure (l'IP n'est gardée que sous forme d'empreinte salée)
-const RATE = { sync: 300, ics: 120, feedback: 10, test: 20, fleet: 60 }; // larges : plusieurs amis peuvent partager une IP (wifi de l'école)
+const RATE = { sync: 300, ics: 120, feedback: 10, test: 20, fleet: 60, owner: 10, admin: 60 }; // larges : plusieurs amis peuvent partager une IP (wifi de l'école)
 const FEEDBACK_MAX_UNREAD = 500;    // au-delà, on refuse les nouveaux messages (protège la base)
 
 // Services de push connus : on refuse toute autre adresse (sinon le serveur pourrait servir
@@ -420,7 +422,38 @@ async function saveFeedback(request, env, body) {
   const now = Date.now();
   await env.DB.prepare("INSERT INTO feedback (at, message, contact, info, ip_hash, read) VALUES (?, ?, ?, ?, ?, 0)")
     .bind(now, message, String(body.contact || "").trim().slice(0, 100), String(body.info || "").slice(0, 500), ip).run();
+  await notifyOwner(env, message, now).catch((err) => console.log(`notif propriétaire : ${err}`));
   return [{ ok: true }, 200];
+}
+
+// Prévient le téléphone du propriétaire (celui qui a saisi OWNER_CODE) : une alerte « retour » envoyée tout de suite.
+// Le texte part par le même chemin que les alertes de départ (push vide, puis le téléphone vient le chercher).
+async function notifyOwner(env, message, now) {
+  const owner = await env.DB.prepare("SELECT sub_id FROM owner LIMIT 1").first();
+  if (!owner) return;
+  await env.DB.prepare("INSERT INTO alerts (sub_id, at, title, body, tag, sent) VALUES (?, ?, ?, ?, ?, 0)")
+    .bind(owner.sub_id, now, "Nouveau retour dans l'appli", clean(message).slice(0, 140), `feedback-${now}`).run();
+  await sendDue(env, owner.sub_id);
+}
+
+// Accès « propriétaire » aux retours (tâche cloud) : jeton secret dans l'en-tête Authorization, comparé par empreinte
+async function adminAllowed(request, env) {
+  const given = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  return Boolean(env.FEEDBACK_TOKEN && given && (await sha256(given)) === (await sha256(env.FEEDBACK_TOKEN)));
+}
+
+// GET : retours non lus (sans l'empreinte d'IP) ; POST {ids:[…]} : les marque comme lus
+async function adminFeedback(request, env) {
+  if (await rateLimited(request, env, "admin")) return [{ error: "too-many" }, 429];
+  if (!(await adminAllowed(request, env))) return [{ error: "forbidden" }, 403];
+  if (request.method === "GET") {
+    const rows = await env.DB.prepare("SELECT rowid AS id, at, message, contact, info FROM feedback WHERE read = 0 ORDER BY at LIMIT 50").all();
+    return [{ feedback: rows.results }, 200];
+  }
+  const body = await readJson(request);
+  const ids = (Array.isArray(body.ids) ? body.ids : []).filter(Number.isInteger).slice(0, 50);
+  if (ids.length) await env.DB.prepare(`UPDATE feedback SET read = 1 WHERE rowid IN (${ids.map(() => "?").join(",")})`).bind(...ids).run();
+  return [{ ok: true, marked: ids.length }, 200];
 }
 
 // Type d'un bus (numéro + type), envoyé anonymement depuis la fiche d'un bus. Une seule réponse par appareil
@@ -513,6 +546,19 @@ async function handle(request, env, path) {
 
   if (!sub) return [{ error: "unknown" }, 404];
 
+  // Réglage caché « propriétaire » : ce téléphone reçoit une notification à chaque retour (code = secret OWNER_CODE)
+  if (path === "/owner") {
+    if (await rateLimited(request, env, "owner")) return [{ error: "too-many" }, 429];
+    if (body.off === true) { // se désinscrire ne demande pas le code
+      await env.DB.prepare("DELETE FROM owner WHERE sub_id = ?").bind(body.id).run();
+      return [{ ok: true, owner: false }, 200];
+    }
+    const given = String(body.code || "");
+    if (!env.OWNER_CODE || !given || (await sha256(given)) !== (await sha256(env.OWNER_CODE))) return [{ error: "forbidden" }, 403];
+    await env.DB.batch([env.DB.prepare("DELETE FROM owner"), env.DB.prepare("INSERT INTO owner (sub_id) VALUES (?)").bind(body.id)]);
+    return [{ ok: true, owner: true }, 200];
+  }
+
   // Le téléphone, réveillé par un push, vient chercher le texte des alertes
   if (path === "/pending") {
     const rows = await env.DB.prepare("SELECT rowid AS rid, title, body, tag, at FROM alerts WHERE sub_id = ? AND sent = 1 AND at > ? ORDER BY at")
@@ -561,6 +607,10 @@ export default {
     if (request.method === "GET" && path === "/feedback-count") {
       const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback WHERE read = 0").first();
       return json({ unread: row.n }, 200, headers);
+    }
+    if (path === "/admin/feedback" && (request.method === "GET" || request.method === "POST")) {
+      try { const [data, status] = await adminFeedback(request, env); return json(data, status, headers); }
+      catch (err) { console.log(`erreur admin : ${err && err.stack || err}`); return json({ error: "server" }, 500, headers); }
     }
     if (request.method !== "POST") return json({ service: "Pile Poil — alertes", ok: true }, 200, headers);
     try {

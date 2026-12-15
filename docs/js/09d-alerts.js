@@ -76,6 +76,40 @@ async function alertsPost(path, data) {
   return body;
 }
 
+// ---------- Mode propriétaire (caché) ----------
+// 7 appuis sur « Version de l'appli » (Réglages) : on tape le code secret du propriétaire, et ce téléphone reçoit une
+// notification à chaque « Signaler un problème » envoyé par quelqu'un. Un nouvel appui sur 7 fois propose de l'arrêter.
+function setupOwnerMode() {
+  const row = $("app-version") && $("app-version").closest(".settings-row");
+  if (!row) return;
+  let taps = 0, timer = null;
+  row.addEventListener("click", async () => {
+    taps += 1;
+    clearTimeout(timer);
+    timer = setTimeout(() => { taps = 0; }, 2500);
+    if (taps < 7) return;
+    taps = 0;
+    const on = localStorage.getItem("ownerMode") === "1";
+    try {
+      if (on) {
+        if (!confirm("Arrêter les notifications « nouveau retour » sur ce téléphone ?")) return;
+        await alertsPost("/owner", { off: true });
+        localStorage.removeItem("ownerMode");
+        alert("Notifications des retours arrêtées.");
+      } else {
+        const code = prompt("Code propriétaire :");
+        if (!code) return;
+        await alertsPost("/owner", { code: code.trim() });
+        localStorage.setItem("ownerMode", "1");
+        alert("C'est noté : ce téléphone sera prévenu à chaque nouveau retour.");
+      }
+    } catch (err) {
+      alert(err.message === "forbidden" ? "Code incorrect." : err.message === "unknown"
+        ? "Active d'abord les alertes (Mon emploi du temps › Alertes), puis recommence." : "Impossible pour l'instant : " + err.message);
+    }
+  });
+}
+
 // ---------- Calcul des alertes ----------
 
 // Parcours théorique d'un bus jusqu'à un arrêt (quai) : [lat, lon, heure prévue (s)] pour les « max » arrêts d'avant.

@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS feedback (
   ip_hash TEXT NOT NULL,           -- empreinte salée de l'IP, seulement pour limiter les abus
   read INTEGER NOT NULL DEFAULT 0
 );
+-- Téléphone du propriétaire : reçoit une notification à chaque retour (une seule ligne)
+CREATE TABLE IF NOT EXISTS owner (
+  sub_id TEXT PRIMARY KEY
+);
 -- Limites anti-abus : empreinte salée de l'IP et heure de chaque requête sensible (effacées après 1 h)
 CREATE TABLE IF NOT EXISTS hits (
   ip_hash TEXT NOT NULL,

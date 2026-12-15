@@ -248,6 +248,10 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   5/h/IP). La tâche GitHub quotidienne ouvre un ticket « Nouveaux messages dans l'appli » (nombre seulement). Lire :
   cd push-worker ; npx wrangler d1 execute pile-poil-alertes --remote --command "SELECT * FROM feedback WHERE read = 0"
   puis UPDATE feedback SET read = 1 (les messages lus sont effacés automatiquement au bout de 6 mois).
+  Notification immédiate (0.14.0) : 7 appuis sur « Version de l'appli » (Réglages) → code propriétaire (secret OWNER_CODE,
+  fichier local push-worker/.owner-code, gitignoré) → table owner ; chaque retour crée une alerte « Nouveau retour » envoyée
+  tout de suite à ce téléphone. Lecture par la tâche cloud : GET /admin/feedback (en-tête Authorization: Bearer <FEEDBACK_TOKEN>,
+  fichier local push-worker/.feedback-token, gitignoré), POST /admin/feedback {ids:[…]} pour marquer lus. Ne jamais afficher ces secrets.
 
 ## Révision complète (2026-12-13)
 - Trajets directs vers un terminus (ou arrêt « descente seulement ») : findTrips lit l'arrivée dans data/trips/<ligne>.json

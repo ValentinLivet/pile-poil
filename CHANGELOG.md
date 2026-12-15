@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.14.0 — 2026-12-15 : prévenu dès qu'un retour arrive
+
+- Mode propriétaire caché : 7 appuis sur « Version de l'appli » (Réglages), on tape le code, et ce téléphone reçoit une notification à chaque « Signaler un problème » (nécessite les alertes activées).
+- Serveur d'alertes : accès protégé aux retours (`GET/POST /admin/feedback`, jeton secret) pour la tâche cloud qui les lit et prépare les corrections ; table `owner`.
+
 ## 0.13.3 — 2026-12-15 : Standard récent / ancien
 
 - Nouveaux types de bus : « Standard récent » (plus confortable) et « Standard ancien ». Le choix « Standard » seul n'est plus proposé ; les bus déjà enregistrés comme tels gardent leur affichage jusqu'à ce qu'on précise.
