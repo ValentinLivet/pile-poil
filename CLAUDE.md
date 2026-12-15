@@ -257,7 +257,8 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
   + numéros croisés en direct (localStorage busSeen, alimenté par noteSeenBuses dans refreshRealtime).
 
 - Navigation (0.16.0) : balayage horizontal entre onglets (setupSwipe dans 05-ui.js, ignoré sur la carte, champs, fenêtres, zones
-  défilantes) ; appui sur l'onglet actif = retour à la carte (10-main.js). Transitions (0.16.1) : showView appelle animateViews
+  défilantes) ; appui sur l'onglet actif = retour à la carte (10-main.js). Suivi du doigt (0.17.0) : setupSwipe (touchstart/move/end, place(t), release) ; commit = showView(next, t) qui reprend l'animation à mi-chemin.
+  Transitions (0.16.1) : showView appelle animateViews
   (Web Animations, VIEW_DEPTH donne le sens) ; finishViewTransitions range tout avant chaque navigation.
 
 ## Révision complète (2026-12-13)

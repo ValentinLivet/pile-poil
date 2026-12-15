@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.17.0 — 2026-12-15 : l'écran suit le doigt
+
+- Le balayage entre onglets suit le doigt : l'écran se déplace avec lui, et au relâchement il continue jusqu'au bout (au-delà du tiers de la largeur ou d'un coup de doigt rapide) ou revient. La transition reprend là où le doigt l'a laissée.
+- Geste vertical = on défile comme avant ; pas de balayage sur la carte, dans un champ, une fenêtre ou une zone qui défile sur la largeur.
+
 ## 0.16.1 — 2026-12-15 : transitions entre les écrans
 
 - Vraies transitions : l'écran qui arrive glisse par-dessus et celui qui part recule un peu (sens selon l'ordre de la barre du bas ; la carte glisse sur toute la largeur). Valable pour la barre du bas, le balayage, l'aide, la liste des bus, l'emploi du temps. Respecte « réduire les animations ».

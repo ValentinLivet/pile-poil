@@ -139,6 +139,7 @@ button { font: inherit; color: inherit; }
   background: var(--page); overflow-y: auto; overflow-x: hidden;
 }
 .view[hidden], .sheet[hidden] { display: none; }
+.view { touch-action: pan-y; overscroll-behavior-x: none; } /* le balayage horizontal est géré par l'appli (05-ui.js) */
 @media (min-width: 700px) {
   .view { left: auto; width: 440px; box-shadow: var(--shadow); }
 }
