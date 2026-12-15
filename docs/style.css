@@ -1044,3 +1044,10 @@ input.switch:checked { background: var(--brand); }
 .fleet-row:last-child { border-bottom: 0; }
 .fleet-num { font-weight: 700; min-width: 54px; }
 .fleet-row .bus-type { margin: 0; }
+
+/* Glisser entre les écrans */
+@keyframes slide-from-right { from { transform: translateX(28px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes slide-from-left { from { transform: translateX(-28px); opacity: .4; } to { transform: none; opacity: 1; } }
+.slide-in-right { animation: slide-from-right .22s ease-out; }
+.slide-in-left { animation: slide-from-left .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .slide-in-right, .slide-in-left { animation: none; } }

@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.16.0 — 2026-12-15 : glisser entre les écrans
+
+- Un balayage horizontal change d'onglet (Trajet, Carte, Arrêts, Favoris, Réglages), avec un petit glissement. Pas depuis la carte (le doigt la déplace), ni dans un champ, une fenêtre ou une zone qui défile sur la largeur, ni dans les écrans secondaires.
+- Un nouvel appui sur l'onglet déjà ouvert referme l'écran et revient à la carte.
+
 ## 0.15.0 — 2026-12-15 : liste des bus
 
 - Nouvel écran Réglages › « Les bus » : tous les bus connus (liste commune, tes choix, bus croisés sur la carte), le total par type, ce qui manque, un filtre « à définir », et la possibilité de définir le type d'un appui. Retour demandé via « Signaler un problème ».

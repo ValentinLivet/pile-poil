@@ -256,6 +256,9 @@ build_gtfs.py est déterministe et ne vide que docs/data/departures et docs/data
 - Liste des bus (0.15.0) : Réglages › « Les bus » (#view-fleet, renderFleet dans 06b-fleet.js). Bus connus = fleet.json + choix locaux (busTypes)
   + numéros croisés en direct (localStorage busSeen, alimenté par noteSeenBuses dans refreshRealtime).
 
+- Navigation (0.16.0) : balayage horizontal entre onglets (setupSwipe dans 05-ui.js, ignoré sur la carte, champs, fenêtres, zones
+  défilantes) ; appui sur l'onglet actif = retour à la carte (10-main.js).
+
 ## Révision complète (2026-12-13)
 - Trajets directs vers un terminus (ou arrêt « descente seulement ») : findTrips lit l'arrivée dans data/trips/<ligne>.json
   quand l'arrêt B n'a pas de départ pour ce bus (avant : seulement des correspondances proposées).

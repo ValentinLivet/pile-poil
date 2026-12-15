@@ -68,6 +68,52 @@ function showView(name) {
   if (name === "map") map.invalidateSize();
 }
 
+// ---------- Glisser entre les écrans ----------
+// Un balayage horizontal change d'onglet (Trajet, Carte, Arrêts, Favoris, Réglages), comme les écrans du tuto.
+// Pas sur la carte (le doigt sert à la déplacer) ni dans un champ, un curseur, une fenêtre ou une zone qui défile
+// sur la largeur (puces de lignes, etc.).
+const SWIPE_MIN = 70;      // px parcourus au minimum
+const SWIPE_MAX_TIME = 600; // ms au maximum
+
+function swipeBlocked(target) {
+  for (let el = target; el && el !== document.body; el = el.parentElement) {
+    if (el.matches("input, textarea, select, button[role='slider'], dialog, [role='dialog'], .leaflet-container, .no-swipe")) return true;
+    const overflowX = getComputedStyle(el).overflowX;
+    if ((overflowX === "auto" || overflowX === "scroll") && el.scrollWidth > el.clientWidth + 2) return true;
+  }
+  return false;
+}
+
+function setupSwipe() {
+  const order = [...document.querySelectorAll(".tabbar button")].map((b) => b.dataset.view);
+  let start = null;
+  document.addEventListener("touchstart", (event) => {
+    const t = event.touches[0];
+    start = event.touches.length === 1 && state.view !== "map" && !swipeBlocked(event.target)
+      && !document.querySelector("dialog[open], .modal:not([hidden])")
+      ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  document.addEventListener("touchend", (event) => {
+    if (!start) return;
+    const t = event.changedTouches[0];
+    const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    const quick = Date.now() - start.at < SWIPE_MAX_TIME;
+    start = null;
+    if (!quick || Math.abs(dx) < SWIPE_MIN || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const index = order.indexOf(state.view); // écrans secondaires (aide, itinéraire…) : pas de balayage
+    if (index < 0) return;
+    const next = order[index + (dx < 0 ? 1 : -1)];
+    if (!next) return;
+    showView(next);
+    const view = VIEWS[next] ? $(VIEWS[next]) : null; // la carte n'est pas un écran posé par-dessus
+    if (view) { // petit glissement d'arrivée
+      view.classList.remove("slide-in-left", "slide-in-right");
+      void view.offsetWidth;
+      view.classList.add(dx < 0 ? "slide-in-right" : "slide-in-left");
+    }
+  }, { passive: true });
+}
+
 // ---------- Position de l'utilisateur ----------
 
 let userMarker = null;

@@ -77,8 +77,13 @@ async function init() {
 
   // Barre d'onglets + barre de recherche de la carte (ouvre l'onglet Arrêts)
   for (const button of document.querySelectorAll(".tabbar button")) {
-    button.addEventListener("click", () => showView(button.dataset.view));
+    // Un nouvel appui sur l'onglet déjà ouvert referme l'écran (retour à la carte)
+    button.addEventListener("click", () => {
+      const name = button.dataset.view;
+      showView(name === state.view && name !== "map" ? "map" : name);
+    });
   }
+  setupSwipe();
   $("map-search").addEventListener("click", () => {
     showView("stops");
     $("search").focus();
