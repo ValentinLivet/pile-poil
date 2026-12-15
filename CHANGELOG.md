@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.13.2 — 2026-12-15 : tracés complets des lignes
+
+- Corrigé : le tracé d'une ligne s'arrêtait avant certains arrêts (ex. ligne 3 après Oeufs Frais, vers Trévenans et Châtenois). Le script ne gardait que le tracé le plus utilisé par sens ; il garde maintenant aussi les variantes qui desservent au moins 3 arrêts de plus.
+- Signalé via « Signaler un problème ».
+
 ## 0.13.1 — 2026-12-14 : bandeau de mise à jour plus rapide
 
 - Le bandeau apparaît dès que le téléchargement de la nouvelle version commence (« Mise à jour en cours… »), puis passe à « Nouvelle version disponible » avec le bouton Recharger.

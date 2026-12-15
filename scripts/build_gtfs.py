@@ -29,6 +29,7 @@ OUT_DIR = ROOT / "docs" / "data"
 IGNORED_ROUTES = {"ALS", "VLS", "48"}
 
 # Tolérance de simplification des tracés, en degrés (~5 m)
+MIN_NEW_STOPS = 3  # une variante de tracé doit desservir au moins 3 arrêts nouveaux
 SIMPLIFY_TOLERANCE = 0.00005
 
 
@@ -162,29 +163,43 @@ def main():
         stops_out[-1]["departures"] = len(deps)
         stops_out[-1]["_deps"] = deps
 
-    # --- Tracés : pour chaque ligne et sens, le tracé le plus utilisé ---
+    # --- Tracés : pour chaque ligne et sens, le tracé le plus utilisé, plus les variantes qui desservent
+    # des arrêts que les autres ne couvrent pas (ex. ligne 3 : Trévenans, Châtenois) ---
     shape_points = defaultdict(list)
     for p in shapes:
         shape_points[p["shape_id"]].append(
             (int(p["shape_pt_sequence"]), float(p["shape_pt_lat"]), float(p["shape_pt_lon"])))
     shape_usage = defaultdict(Counter)
+    shape_stops = defaultdict(set)  # tracé -> arrêts (quais) desservis par les voyages qui l'utilisent
     for t in trips_by_id.values():
         if t["shape_id"]:
             shape_usage[(t["route_id"], t["direction_id"])][t["shape_id"]] += 1
+            shape_stops[t["shape_id"]].update(st["stop_id"] for st in stop_times_by_trip[t["trip_id"]])
+
+    def shape_to_path(shape_id):
+        pts = [(lat, lon) for _, lat, lon in sorted(shape_points[shape_id])]
+        pts = simplify(pts, SIMPLIFY_TOLERANCE)
+        return [[round(lat, 5), round(lon, 5)] for lat, lon in pts]
 
     routes_out = []
     for r in routes:
         if r["route_id"] in IGNORED_ROUTES:
             continue
         paths = []
+        variants = []
         for direction in ("0", "1"):
             usage = shape_usage.get((r["route_id"], direction))
             if not usage:
                 continue
-            shape_id = usage.most_common(1)[0][0]
-            pts = [(lat, lon) for _, lat, lon in sorted(shape_points[shape_id])]
-            pts = simplify(pts, SIMPLIFY_TOLERANCE)
-            paths.append([[round(lat, 5), round(lon, 5)] for lat, lon in pts])
+            ranked = [shape_id for shape_id, _ in usage.most_common()]
+            paths.append(shape_to_path(ranked[0]))
+            # Variantes (terminus différent, détour) : gardées si elles desservent un arrêt pas encore couvert
+            covered = set(shape_stops[ranked[0]])
+            for shape_id in ranked[1:]:
+                if len(shape_stops[shape_id] - covered) >= MIN_NEW_STOPS:
+                    covered |= shape_stops[shape_id]
+                    variants.append(shape_to_path(shape_id))
+        paths.extend(variants)  # après les tracés principaux : leur numéro (0 et 1) ne change pas
         if not paths:
             continue  # ligne sans aucun voyage dans ce GTFS
         routes_out.append({
