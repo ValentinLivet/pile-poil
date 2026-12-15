@@ -669,7 +669,6 @@ button, .map-chip, .plan-place, .journey-gmaps, .settings-row, .picker-results l
 .journey:active, .trip-row:active, .card-list > li:active { transform: scale(.985); }
 
 /* Écrans, fiche et fenêtres : apparition douce (rejouée à chaque ouverture) */
-.view:not([hidden]) { animation: view-in .22s ease-out; }
 .sheet:not([hidden]) { animation: sheet-in .28s cubic-bezier(.2, .9, .3, 1); }
 dialog[open] { animation: dialog-in .2s ease-out; }
 dialog[open]::backdrop { animation: fade-in .2s ease-out; }

@@ -8,6 +8,11 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.16.1 — 2026-12-15 : transitions entre les écrans
+
+- Vraies transitions : l'écran qui arrive glisse par-dessus et celui qui part recule un peu (sens selon l'ordre de la barre du bas ; la carte glisse sur toute la largeur). Valable pour la barre du bas, le balayage, l'aide, la liste des bus, l'emploi du temps. Respecte « réduire les animations ».
+- Appuis rapides : la transition en cours est terminée proprement.
+
 ## 0.16.0 — 2026-12-15 : glisser entre les écrans
 
 - Un balayage horizontal change d'onglet (Trajet, Carte, Arrêts, Favoris, Réglages), avec un petit glissement. Pas depuis la carte (le doigt la déplace), ni dans un champ, une fenêtre ou une zone qui défile sur la largeur, ni dans les écrans secondaires.

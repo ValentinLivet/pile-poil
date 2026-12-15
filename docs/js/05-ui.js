@@ -50,7 +50,60 @@ function renderSettings() {
 
 const VIEWS = { trip: "view-trip", stops: "view-stops", favs: "view-favs", settings: "view-settings", plan: "view-plan", schedule: "view-schedule", help: "view-help", fleet: "view-fleet" };
 
+// Profondeur de chaque écran : sert à choisir le sens de la transition (vers la droite ou vers la gauche).
+// Les onglets suivent la barre du bas ; un écran secondaire se place juste après l'onglet qui le contient.
+const VIEW_DEPTH = { trip: 0, schedule: 0.5, plan: 0.5, map: 1, stops: 2, favs: 3, settings: 4, help: 4.5, fleet: 4.5 };
+const VIEW_ANIM_MS = 280;
+const VIEW_EASE = "cubic-bezier(.22, .8, .24, 1)";
+let viewAnimations = [];
+
+// Termine tout de suite les transitions en cours (sinon un appui rapide laisserait un écran à moitié visible)
+function finishViewTransitions() {
+  for (const anim of viewAnimations) anim.cancel();
+  viewAnimations = [];
+  for (const [key, id] of Object.entries(VIEWS)) {
+    const el = $(id);
+    el.style.zIndex = "";
+    el.style.boxShadow = "";
+    if (key !== state.view) el.hidden = true;
+  }
+}
+
+// Glissement façon « pousser / revenir » : l'écran qui arrive glisse par-dessus, celui qui part recule un peu
+// (comme sur un téléphone). La carte n'est pas un écran : l'autre glisse alors sur toute la largeur.
+function animateViews(fromName, toName) {
+  if (!fromName || fromName === toName || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const dir = VIEW_DEPTH[toName] > VIEW_DEPTH[fromName] ? 1 : -1; // 1 = on avance (arrive par la droite)
+  const from = VIEWS[fromName] ? $(VIEWS[fromName]) : null;
+  const to = VIEWS[toName] ? $(VIEWS[toName]) : null;
+  const opts = { duration: VIEW_ANIM_MS, easing: VIEW_EASE, fill: "both" };
+  const run = (el, frames) => { const a = el.animate(frames, opts); viewAnimations.push(a); return a; };
+  const topEl = dir > 0 ? to : from; // l'écran du dessus est celui qui est « plus loin »
+  const shadow = "0 0 28px rgba(0, 0, 0, .28)";
+  if (from) { from.hidden = false; from.style.zIndex = dir > 0 ? "1499" : "1501"; }
+  if (to) to.style.zIndex = dir > 0 ? "1501" : "1499";
+  if (topEl) topEl.style.boxShadow = shadow;
+  if (to) {
+    run(to, dir > 0
+      ? [{ transform: "translateX(100%)" }, { transform: "translateX(0)" }]
+      : [{ transform: from ? "translateX(-25%)" : "translateX(-100%)" }, { transform: "translateX(0)" }]);
+  }
+  if (from) {
+    run(from, dir > 0
+      ? [{ transform: "translateX(0)" }, { transform: to ? "translateX(-25%)" : "translateX(-100%)" }]
+      : [{ transform: "translateX(0)" }, { transform: "translateX(100%)" }]);
+  }
+  // Fin de transition : on range tout (l'ancien écran est caché). Si une autre navigation a commencé entre-temps,
+  // les animations ont été annulées et rien n'est fait.
+  const batch = viewAnimations.slice();
+  Promise.all(batch.map((a) => a.finished)).then(() => {
+    if (viewAnimations[0] === batch[0]) finishViewTransitions();
+  }).catch(() => {});
+}
+
 function showView(name) {
+  const previous = state.view;
+  finishViewTransitions();
   state.view = name;
   for (const [key, id] of Object.entries(VIEWS)) $(id).hidden = key !== name;
   document.querySelectorAll(".tabbar button").forEach((b) =>
@@ -66,6 +119,7 @@ function showView(name) {
   if (name === "help" || name === "fleet") document.querySelector('.tabbar button[data-view="settings"]')?.classList.add("active");
   if (name === "schedule") document.querySelector('.tabbar button[data-view="trip"]')?.classList.add("active");
   if (name === "map") map.invalidateSize();
+  animateViews(previous, name);
 }
 
 // ---------- Glisser entre les écrans ----------
@@ -104,13 +158,7 @@ function setupSwipe() {
     if (index < 0) return;
     const next = order[index + (dx < 0 ? 1 : -1)];
     if (!next) return;
-    showView(next);
-    const view = VIEWS[next] ? $(VIEWS[next]) : null; // la carte n'est pas un écran posé par-dessus
-    if (view) { // petit glissement d'arrivée
-      view.classList.remove("slide-in-left", "slide-in-right");
-      void view.offsetWidth;
-      view.classList.add(dx < 0 ? "slide-in-right" : "slide-in-left");
-    }
+    showView(next); // la transition est gérée par showView
   }, { passive: true });
 }
 
