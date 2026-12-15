@@ -1,9 +1,14 @@
-// Type de chaque bus (Hydrogène, Articulé, Standard, Jaune), repéré à son numéro.
+// Type de chaque bus (Hydrogène, Articulé, Standard récent / ancien, Jaune), repéré à son numéro.
 // L'API Optymo ne donne pas le modèle : la liste vient de docs/data/fleet.json (commune à tous) et de ce que
 // tu choisis dans la fiche d'un bus (gardé sur ton téléphone). Ton choix est aussi envoyé, sans aucun nom ni
 // identifiant, pour compléter la liste commune.
 
-const FLEET_TYPES = { hydrogene: "Hydrogène", double: "Articulé", simple: "Standard", jaune: "Jaune" };
+const FLEET_TYPES = {
+  hydrogene: "Hydrogène", double: "Articulé", simple_recent: "Standard récent", simple_ancien: "Standard ancien",
+  simple: "Standard", jaune: "Jaune",
+};
+// « Standard » seul = génération pas encore précisée : affiché s'il est déjà enregistré, mais plus proposé au choix
+const FLEET_TYPES_PICK = Object.keys(FLEET_TYPES).filter((id) => id !== "simple");
 let fleetShared = {}; // numéro -> type, liste commune (fleet.json)
 
 function loadFleetMine() {
@@ -30,8 +35,8 @@ function busTypeHtml(number) {
   const key = String(number || "");
   if (!/^\d{1,4}$/.test(key)) return "";
   const type = busType(key);
-  const buttons = Object.entries(FLEET_TYPES).map(([id, label]) =>
-    `<button type="button" class="bus-type-btn${id === type ? " on" : ""}" data-bus="${key}" data-type="${id}">${label}</button>`).join("");
+  const buttons = FLEET_TYPES_PICK.map((id) =>
+    `<button type="button" class="bus-type-btn${id === type ? " on" : ""}" data-bus="${key}" data-type="${id}">${FLEET_TYPES[id]}</button>`).join("");
   return type
     ? `<div class="bus-type"><span class="bus-type-label">Type : <b>${FLEET_TYPES[type]}</b></span>
         <details class="bus-type-edit"><summary>Corriger</summary><div class="bus-type-btns">${buttons}</div></details></div>`

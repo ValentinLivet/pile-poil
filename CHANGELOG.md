@@ -8,6 +8,12 @@ Numérotation `MAJEUR.MINEUR.CORRECTIF` :
 Le numéro de **build** (`?v=` dans `docs/index.html`) monte à chaque mise en ligne ; il est affiché à côté de la version
 dans Réglages. Tant que la version est en 0.x, l'appli est en test.
 
+## 0.13.3 — 2026-12-15 : Standard récent / ancien
+
+- Nouveaux types de bus : « Standard récent » (plus confortable) et « Standard ancien ». Le choix « Standard » seul n'est plus proposé ; les bus déjà enregistrés comme tels gardent leur affichage jusqu'à ce qu'on précise.
+- Liste commune : 11 et 29 récents, 13 et 37 anciens.
+- Serveur d'alertes : accepte les deux nouveaux types dans les signalements.
+
 ## 0.13.2 — 2026-12-15 : tracés complets des lignes
 
 - Corrigé : le tracé d'une ligne s'arrêtait avant certains arrêts (ex. ligne 3 après Oeufs Frais, vers Trévenans et Châtenois). Le script ne gardait que le tracé le plus utilisé par sens ; il garde maintenant aussi les variantes qui desservent au moins 3 arrêts de plus.

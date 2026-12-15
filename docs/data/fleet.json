@@ -2,6 +2,8 @@
   "types": {
     "hydrogene": "Hydrogène",
     "double": "Articulé",
+    "simple_recent": "Standard récent",
+    "simple_ancien": "Standard ancien",
     "simple": "Standard",
     "jaune": "Jaune"
   },
@@ -12,6 +14,10 @@
     "10": "simple",
     "14": "simple",
     "40": "simple",
-    "8": "simple"
+    "8": "simple",
+    "11": "simple_recent",
+    "29": "simple_recent",
+    "37": "simple_ancien",
+    "13": "simple_ancien"
   }
 }

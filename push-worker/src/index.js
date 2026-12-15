@@ -425,7 +425,7 @@ async function saveFeedback(request, env, body) {
 
 // Type d'un bus (numéro + type), envoyé anonymement depuis la fiche d'un bus. Une seule réponse par appareil
 // (empreinte salée de l'IP, jamais lisible) et par bus : un nouvel envoi remplace le précédent.
-const FLEET_TYPES = ["hydrogene", "double", "simple", "jaune"];
+const FLEET_TYPES = ["hydrogene", "double", "simple", "simple_recent", "simple_ancien", "jaune"];
 async function saveFleet(request, env, body) {
   const num = String(body.num || "");
   if (!/^\d{1,4}$/.test(num) || !FLEET_TYPES.includes(body.type)) return [{ error: "bad-request" }, 400];
